@@ -1,4 +1,4 @@
-import { Line } from '../../model/types/Drawings';
+import type { Line } from '../../model/types/Drawings';
 import { transformCoordinates } from '../rotationUtils';
 
 /**

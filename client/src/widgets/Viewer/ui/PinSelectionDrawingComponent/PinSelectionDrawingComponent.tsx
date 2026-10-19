@@ -1,13 +1,16 @@
-import React, { useEffect, useRef, useContext } from 'react';
+import type React from 'react';
+import { useContext, useEffect, useRef } from 'react';
+
 import { ViewerContext } from '../../model/context/viewerContext';
-import { normalizeCoordinatesToZeroRotation } from '../../utils/rotationUtils';
+import type { PinSelection } from '../../model/types/Drawings';
 import { captureDrawingImage } from '../../utils/captureDrawingImage';
-import { PinSelection } from '../../model/types/Drawings';
+import { normalizeCoordinatesToZeroRotation } from '../../utils/rotationUtils';
+
 import styles from './PinSelectionDrawingComponent.module.scss';
 
 interface PinSelectionDrawingComponentProps {
-  pageNumber: number;
   onDrawingCreated: (drawing: PinSelection) => void;
+  pageNumber: number;
   pdfCanvasRef?: React.RefObject<HTMLCanvasElement>; // Reference to the PDF canvas
 }
 
@@ -157,11 +160,11 @@ const PinSelectionDrawingComponent = (props: PinSelectionDrawingComponentProps) 
 
   return (
     <canvas
-      ref={canvasRef}
       className={styles.drawingCanvas} // Apply cursor style
+      data-testid='pin-selection-canvas'
       onClick={handleCanvasClick}
       onTouchEnd={handleTouchEnd}
-      data-testid='pin-selection-canvas'
+      ref={canvasRef}
     />
   );
 };

@@ -1,13 +1,14 @@
+import type { PDFPageProxy } from 'pdfjs-dist/types/src/display/api';
 import { useEffect, useRef, useState } from 'react';
-import { PDFPageProxy } from 'pdfjs-dist/types/src/display/api';
+
 import styles from './Thumbnail.module.scss';
 
 // Thumbnail component for rendering a small preview of a page
 interface ThumbnailProps {
-  page: PDFPageProxy;
-  pageNumber: number;
   isSelected: boolean;
   onClick: (pageNumber: number) => void;
+  page: PDFPageProxy;
+  pageNumber: number;
 }
 
 export const Thumbnail = (props: ThumbnailProps) => {
@@ -104,9 +105,9 @@ export const Thumbnail = (props: ThumbnailProps) => {
 
   return (
     <div
-      ref={containerRef}
       className={`${styles.thumbnail} ${isSelected ? styles.selected : ''}`}
-      onClick={() => onClick(pageNumber)}>
+      onClick={() => onClick(pageNumber)}
+      ref={containerRef}>
       <div className={styles.pageNumber}>Page {pageNumber}</div>
       <canvas ref={canvasRef}></canvas>
 

@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/1.9.4/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.4.7/schema.json",
   "formatter": {
     "enabled": true,
     "formatWithErrors": false,
@@ -8,18 +8,49 @@
     "lineEnding": "lf",
     "lineWidth": 130
   },
-  "organizeImports": {
-    "enabled": false
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": {
+          "level": "on",
+          "options": {
+            "groups": [
+              [":NODE:", ":PACKAGE_WITH_PROTOCOL:", ":PACKAGE:"],
+              ":BLANK_LINE:",
+              ":ALIAS:",
+              ":BLANK_LINE:",
+              [":PATH:", "!**/*.css", "!**/*.scss", "!**/*.sass", "!**/*.less", "!**/*.module.css", "!**/*.module.scss"],
+              ":BLANK_LINE:",
+              ["**/*.css", "**/*.scss", "**/*.sass", "**/*.less", "**/*.module.css", "**/*.module.scss"]
+            ]
+          }
+        },
+        "useSortedAttributes": "on",
+        "useSortedInterfaceMembers": "on"
+      }
+    }
   },
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": false,
+      "recommended": true,
       "complexity": {
         "noExtraBooleanCast": "error",
-        "noMultipleSpacesInRegularExpressionLiterals": "error",
+        "noCommaOperator": "error",
         "noUselessCatch": "error",
-        "noWith": "error"
+        "useDateNow": "error",
+        "useOptionalChain": "error"
+      },
+      "a11y": {
+        "useKeyWithClickEvents": "off",
+        "noStaticElementInteractions": "off",
+        "useAriaPropsSupportedByRole": "off",
+        "useSemanticElements": "off",
+        "useButtonType": "off",
+        "noLabelWithoutControl": "off",
+        "useFocusableInteractive": "off",
+        "noAutofocus": "off",
+        "noSvgWithoutTitle": "off"
       },
       "correctness": {
         "noChildrenProp": "error",
@@ -30,7 +61,7 @@
         "noEmptyPattern": "error",
         "noGlobalObjectCalls": "error",
         "noInvalidConstructorSuper": "error",
-        "noInvalidNewBuiltin": "error",
+        "noInvalidBuiltinInstantiation": "error",
         "noNonoctalDecimalEscape": "error",
         "noPrecisionLoss": "error",
         "noSelfAssign": "error",
@@ -48,7 +79,9 @@
         "useHookAtTopLevel": "error",
         "useIsNan": "error",
         "useValidForDirection": "error",
-        "useYield": "error"
+        "useValidTypeof": "error",
+        "useYield": "error",
+        "noUnusedFunctionParameters": "error"
       },
       "suspicious": {
         "noAsyncPromiseExecutor": "error",
@@ -72,22 +105,23 @@
         "noShadowRestrictedNames": "error",
         "noUnsafeNegation": "error",
         "useGetterReturn": "error",
-        "useValidTypeof": "error",
-        "noArrayIndexKey": "error",
+        "noArrayIndexKey": "warn",
         "noAssignInExpressions": "error",
+        "noUnusedExpressions": "error",
         "noDuplicateJsxProps": "error",
         "noDoubleEquals": "error",
         "noSparseArray": "error",
-        "useIsArray": "error"
+        "useIsArray": "error",
+        "noVar": "error",
+        "noWith": "error"
       },
       "style": {
-        "noCommaOperator": "error",
         "noUnusedTemplateLiteral": "error",
-        "noVar": "error",
         "useConst": "error",
         "useExportType": "error",
         "useNumberNamespace": "error",
-        "useTemplate": "info"
+        "useTemplate": "info",
+        "useImportType": "error"
       }
     }
   },
@@ -96,6 +130,7 @@
       "jsxQuoteStyle": "single",
       "quoteProperties": "asNeeded",
       "trailingCommas": "all",
+      "lineEnding": "lf",
       "semicolons": "always",
       "arrowParentheses": "always",
       "bracketSpacing": true,
@@ -232,17 +267,17 @@
       "expect",
       "JSX",
       "React",
-      "jest",
+      "vi",
       "beforeEach",
       "afterEach"
     ]
   },
   "files": {
-    "include": ["src/**/*.ts", "src/**/*.tsx", ".storybook/**/*.ts", ".storybook/**/*.tsx"]
+    "includes": ["src/**/*.ts", "src/**/*.tsx", ".storybook/**/*.ts", ".storybook/**/*.tsx"]
   },
   "overrides": [
     {
-      "include": ["**/*.test.ts", "**/*.test.tsx"]
+      "includes": ["**/*.test.ts", "**/*.test.tsx"]
     }
   ]
 }

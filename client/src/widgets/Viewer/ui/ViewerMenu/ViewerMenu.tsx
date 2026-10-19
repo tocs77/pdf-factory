@@ -1,11 +1,9 @@
 import { useContext, useEffect, useRef } from 'react';
 
 import { ViewerContext } from '../../model/context/viewerContext';
-import { DrawingMode } from '../../model/types/viewerSchema';
+import type { DrawingMode } from '../../model/types/viewerSchema';
 import { classNames } from '../../utils/classNames';
-
 import {
-  AutoMatchIcon,
   CompareDiffIcon,
   CompareSideBySideIcon,
   RotateCcwIcon,
@@ -21,18 +19,15 @@ import classes from './ViewerMenu.module.scss';
 
 interface ViewerMenuProps {
   currentPage: number;
-  onPageChange?: (pageNumber: number) => void;
-  hasCompare?: boolean;
-  onAutoMatch?: () => void;
-  isMatching?: boolean;
-  viewOnly?: boolean;
   extendedControls?: React.ReactNode;
+  hasCompare?: boolean;
   mobile: boolean;
+  onPageChange?: (pageNumber: number) => void;
+  viewOnly?: boolean;
 }
 
 export const ViewerMenu = (props: ViewerMenuProps) => {
-  const { currentPage, onPageChange, hasCompare, onAutoMatch, isMatching = false, viewOnly = false, extendedControls, mobile } =
-    props;
+  const { currentPage, onPageChange, hasCompare, viewOnly = false, extendedControls, mobile } = props;
   const { state, dispatch } = useContext(ViewerContext);
   const { scale, drawingMode, showThumbnails, compareMode, zoomWithCtrl } = state;
 
@@ -47,6 +42,11 @@ export const ViewerMenu = (props: ViewerMenuProps) => {
         clearTimeout(rotationDebounceTimerRef.current);
       }
     };
+  }, []);
+
+  //set initial Thumbnails visable
+  useEffect(() => {
+    dispatch({ type: 'toggleThumbnails' });
   }, []);
 
   const zoomIn = () => dispatch({ type: 'setScale', payload: scale + 0.25 });
@@ -199,8 +199,8 @@ export const ViewerMenu = (props: ViewerMenuProps) => {
       key: 'thumbnailToggle',
       element: (
         <button
-          key='thumbnailToggle'
           className={classNames(classes.thumbnailToggle, { [classes.active]: showThumbnails }, [])}
+          key='thumbnailToggle'
           onClick={() => dispatch({ type: 'toggleThumbnails' })}
           title={showThumbnails ? 'Скрыть миниатюры' : 'Показать миниатюры'}>
           <ThumbnailToggleIcon />
@@ -212,9 +212,9 @@ export const ViewerMenu = (props: ViewerMenuProps) => {
       show: !mobile,
       element: (
         <button
+          className={classes.rotationButton}
           key='rotateCounterClockwise'
           onClick={rotatePageCounterClockwise}
-          className={classes.rotationButton}
           title='Повернуть против часовой стрелки'>
           <RotateCcwIcon />
         </button>
@@ -225,9 +225,9 @@ export const ViewerMenu = (props: ViewerMenuProps) => {
       show: !mobile,
       element: (
         <button
+          className={classes.rotationButton}
           key='rotateClockwise'
           onClick={rotatePageClockwise}
-          className={classes.rotationButton}
           title='Повернуть по часовой стрелке'>
           <RotateCwIcon />
         </button>
@@ -237,7 +237,7 @@ export const ViewerMenu = (props: ViewerMenuProps) => {
       key: 'zoomOut',
       show: !mobile,
       element: (
-        <button key='zoomOut' onClick={zoomOut} className={classes.zoomButton} title='Уменьшить масштаб'>
+        <button className={classes.zoomButton} key='zoomOut' onClick={zoomOut} title='Уменьшить масштаб'>
           <ZoomOutIcon />
         </button>
       ),
@@ -246,7 +246,7 @@ export const ViewerMenu = (props: ViewerMenuProps) => {
       key: 'zoomPercentage',
       show: !mobile,
       element: (
-        <span key='zoomPercentage' className={classes.zoomPercentage}>
+        <span className={classes.zoomPercentage} key='zoomPercentage'>
           {Math.round(scale * 100)}%
         </span>
       ),
@@ -255,7 +255,7 @@ export const ViewerMenu = (props: ViewerMenuProps) => {
       key: 'zoomIn',
       show: !mobile,
       element: (
-        <button key='zoomIn' onClick={zoomIn} className={classes.zoomButton} title='Увеличить масштаб'>
+        <button className={classes.zoomButton} key='zoomIn' onClick={zoomIn} title='Увеличить масштаб'>
           <ZoomInIcon />
         </button>
       ),
@@ -265,9 +265,9 @@ export const ViewerMenu = (props: ViewerMenuProps) => {
       show: !viewOnly && !mobile,
       element: (
         <button
+          className={`${classes.zoomButton} ${drawingMode === 'zoomArea' ? classes.active : ''}`}
           key='zoomArea'
           onClick={() => changeDrawingMode('zoomArea')}
-          className={`${classes.zoomButton} ${drawingMode === 'zoomArea' ? classes.active : ''}`}
           style={{ padding: '4px' }}
           title='Увеличить выбранную область'>
           <ZoomAreaIcon />
@@ -278,11 +278,11 @@ export const ViewerMenu = (props: ViewerMenuProps) => {
       key: 'zoomCheckbox',
       show: !mobile,
       element: (
-        <label key='zoomCheckbox' className={classes.zoomCheckbox} title='Масштабирование колесиком мыши только с клавишей Ctrl'>
+        <label className={classes.zoomCheckbox} key='zoomCheckbox' title='Масштабирование колесиком мыши только с клавишей Ctrl'>
           <input
-            type='checkbox'
             checked={zoomWithCtrl}
             onChange={(e) => dispatch({ type: 'setZoomWithCtrl', payload: e.target.checked })}
+            type='checkbox'
           />
           <span>Масштаб с Ctrl</span>
         </label>
@@ -293,6 +293,7 @@ export const ViewerMenu = (props: ViewerMenuProps) => {
       show: hasCompare,
       element: (
         <button
+          className={`${classes.zoomButton} ${compareMode === 'diff' ? classes.active : ''}`}
           key='compareDiff'
           onClick={() =>
             dispatch({
@@ -300,23 +301,8 @@ export const ViewerMenu = (props: ViewerMenuProps) => {
               payload: compareMode === 'diff' ? 'none' : 'diff',
             })
           }
-          className={`${classes.zoomButton} ${compareMode === 'diff' ? classes.active : ''}`}
           title={compareMode === 'diff' ? 'Отключить сравнение изменений' : 'Включить сравнение изменений'}>
           <CompareDiffIcon />
-        </button>
-      ),
-    },
-    {
-      key: 'autoMatch',
-      show: hasCompare && !!onAutoMatch,
-      element: (
-        <button
-          key='autoMatch'
-          onClick={onAutoMatch}
-          disabled={isMatching}
-          className={classes.zoomButton}
-          title='Автоматически сопоставить страницы'>
-          {isMatching ? <span className={classes.buttonSpinner} /> : <AutoMatchIcon />}
         </button>
       ),
     },
@@ -325,6 +311,7 @@ export const ViewerMenu = (props: ViewerMenuProps) => {
       show: hasCompare,
       element: (
         <button
+          className={`${classes.zoomButton} ${compareMode === 'sideBySide' ? classes.active : ''}`}
           key='compareSideBySide'
           onClick={() =>
             dispatch({
@@ -332,7 +319,6 @@ export const ViewerMenu = (props: ViewerMenuProps) => {
               payload: compareMode === 'sideBySide' ? 'none' : 'sideBySide',
             })
           }
-          className={`${classes.zoomButton} ${compareMode === 'sideBySide' ? classes.active : ''}`}
           title={compareMode === 'sideBySide' ? 'Отключить сравнение бок о бок' : 'Включить сравнение бок о бок'}>
           <CompareSideBySideIcon />
         </button>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
-import { Action } from '../model/types/viewerSchema';
+
+import type { Action } from '../model/types/viewerSchema';
 
 // Zoom configuration constants
 const WHEEL_ZOOM_DELTA = 0.1; // 10% zoom per wheel event (reduced from 20% for slower zoom)
@@ -15,9 +16,9 @@ const ACCELERATION_MULTIPLIER = 1.3; // Speed multiplier per rapid event (reduce
 const MAX_ACCELERATION_MULTIPLIER = 3; // Maximum acceleration cap (reduced from 5 for slower max acceleration)
 
 interface UseZoomToMouseProps {
-  scale: number;
-  dispatch: React.Dispatch<Action>;
   containerRef: React.RefObject<HTMLDivElement>;
+  dispatch: React.Dispatch<Action>;
+  scale: number;
   zoomWithCtrl: boolean;
 }
 

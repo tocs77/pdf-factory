@@ -1,18 +1,18 @@
-import React, { useEffect, useRef, useState, useContext, useCallback } from 'react';
+import React, { useCallback, useContext, useEffect, useRef, useState } from 'react';
 
-import { transformCoordinates, normalizeCoordinatesToZeroRotation } from '../../utils/rotationUtils';
-import { ViewerContext, getCalibrationForPage } from '../../model/context/viewerContext';
 import { useSnapPoints } from '../../hooks/useSnapPoints';
-import { renderRuler, colorToRgba } from '../../utils/renderers/renderRuler';
+import { getCalibrationForPage, ViewerContext } from '../../model/context/viewerContext';
+import type { Drawing, Ruler as RulerType } from '../../model/types/Drawings';
+import { colorToRgba, renderRuler } from '../../utils/renderers/renderRuler';
+import { normalizeCoordinatesToZeroRotation, transformCoordinates } from '../../utils/rotationUtils';
 import { RulerCalibrationMenu } from '../RulerCalibrationMenu/RulerCalibrationMenu';
-import { Ruler as RulerType, Drawing } from '../../model/types/Drawings';
 
 import styles from './RulerDrawingLayer.module.scss';
 
 // Add throttle utility function
 const throttle = (fn: Function, delay: number) => {
   let lastCall = 0;
-  return function (...args: any[]) {
+  return (...args: any[]) => {
     const now = Date.now();
     if (now - lastCall < delay) return;
     lastCall = now;
@@ -21,10 +21,10 @@ const throttle = (fn: Function, delay: number) => {
 };
 
 interface RulerDrawingLayerProps {
-  pageNumber: number;
-  pdfCanvasRef?: React.RefObject<HTMLCanvasElement>;
   enableSnapPoints?: boolean; // Enable/disable snap points detection
   onDrawingCreated: (drawing: Drawing) => void; // Callback when Rulers drawing is completed
+  pageNumber: number;
+  pdfCanvasRef?: React.RefObject<HTMLCanvasElement>;
 }
 
 type Ruler = RulerType & { id: number };
@@ -464,11 +464,11 @@ export const RulerDrawingLayer = (props: RulerDrawingLayerProps) => {
       // Check what point we're updating
       if (isDraggingStart && endPointRef.current) {
         const currentStart = startPointRef.current || { x: 0, y: 0 };
-        const moveDist = Math.sqrt(Math.pow(x - currentStart.x, 2) + Math.pow(y - currentStart.y, 2));
+        const moveDist = Math.sqrt((x - currentStart.x) ** 2 + (y - currentStart.y) ** 2);
         return moveDist >= 2; // Smaller threshold for dragging existing points
       } else if (isDraggingEnd && startPointRef.current) {
         const currentEnd = endPointRef.current || { x: 0, y: 0 };
-        const moveDist = Math.sqrt(Math.pow(x - currentEnd.x, 2) + Math.pow(y - currentEnd.y, 2));
+        const moveDist = Math.sqrt((x - currentEnd.x) ** 2 + (y - currentEnd.y) ** 2);
         return moveDist >= 2; // Smaller threshold for dragging existing points
       }
 
@@ -534,9 +534,7 @@ export const RulerDrawingLayer = (props: RulerDrawingLayerProps) => {
     // If we were in drawing mode and have both points, complete the ruler
     if (wasDrawing && currentStartPoint && currentEndPoint) {
       // Create a new ruler only if there is significant movement
-      const distance = Math.sqrt(
-        Math.pow(currentEndPoint.x - currentStartPoint.x, 2) + Math.pow(currentEndPoint.y - currentStartPoint.y, 2),
-      );
+      const distance = Math.sqrt((currentEndPoint.x - currentStartPoint.x) ** 2 + (currentEndPoint.y - currentStartPoint.y) ** 2);
 
       if (distance > 20) {
         // Increased minimum distance to prevent ruler creation on simple clicks
@@ -1070,7 +1068,7 @@ export const RulerDrawingLayer = (props: RulerDrawingLayerProps) => {
       const newCoords = getRawCoordinates(e.clientX, e.clientY);
 
       // Skip position updates for small movements to reduce flicker
-      const moveDistance = Math.sqrt(Math.pow(newCoords.x - lastCoords.x, 2) + Math.pow(newCoords.y - lastCoords.y, 2));
+      const moveDistance = Math.sqrt((newCoords.x - lastCoords.x) ** 2 + (newCoords.y - lastCoords.y) ** 2);
 
       if (moveDistance < 1) return; // Skip tiny movements
 
@@ -1182,7 +1180,7 @@ export const RulerDrawingLayer = (props: RulerDrawingLayerProps) => {
       const touch = e.touches[0];
       const newCoords = getRawCoordinates(touch.clientX, touch.clientY);
 
-      const moveDistance = Math.sqrt(Math.pow(newCoords.x - lastCoords.x, 2) + Math.pow(newCoords.y - lastCoords.y, 2));
+      const moveDistance = Math.sqrt((newCoords.x - lastCoords.x) ** 2 + (newCoords.y - lastCoords.y) ** 2);
 
       if (moveDistance < 1) return;
 
@@ -1270,7 +1268,7 @@ export const RulerDrawingLayer = (props: RulerDrawingLayerProps) => {
 
   // Calculate distance between two points
   const calculateDistance = (point1: { x: number; y: number }, point2: { x: number; y: number }): number => {
-    return Math.sqrt(Math.pow(point2.x - point1.x, 2) + Math.pow(point2.y - point1.y, 2));
+    return Math.sqrt((point2.x - point1.x) ** 2 + (point2.y - point1.y) ** 2);
   };
 
   // Calculate angle between two points
@@ -1610,14 +1608,14 @@ export const RulerDrawingLayer = (props: RulerDrawingLayerProps) => {
   return (
     <>
       <canvas
-        ref={canvasRef}
         className={styles.rulerCanvas}
+        draggable='false'
+        onDoubleClick={handleDoubleClick}
         onMouseDown={handleMouseDown}
+        onMouseLeave={handleMouseLeave}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseLeave}
-        onDoubleClick={handleDoubleClick}
-        draggable='false'
+        ref={canvasRef}
       />
 
       {/* Render markers and labels for all rulers */}
@@ -1625,29 +1623,29 @@ export const RulerDrawingLayer = (props: RulerDrawingLayerProps) => {
         <React.Fragment key={ruler.id}>
           <div
             className={styles.rulerMarker}
-            style={getMarkerStyle(ruler.startPoint, ruler.color)}
+            draggable='false'
             onMouseDown={(e) => handleStartMarkerMouseDown(e, index)}
             onTouchStart={(e) => handleStartMarkerTouchStart(e, index)}
-            draggable='false'
+            style={getMarkerStyle(ruler.startPoint, ruler.color)}
           />
           <div
             className={styles.rulerMarker}
-            style={getMarkerStyle(ruler.endPoint, ruler.color)}
+            draggable='false'
             onMouseDown={(e) => handleEndMarkerMouseDown(e, index)}
             onTouchStart={(e) => handleEndMarkerTouchStart(e, index)}
-            draggable='false'
+            style={getMarkerStyle(ruler.endPoint, ruler.color)}
           />
           <div
             className={styles.rulerDistance}
-            style={getDistanceLabelStyle(ruler.startPoint, ruler.endPoint)}
+            onClick={(e) => {
+              e.stopPropagation(); // Prevent click from reaching canvas
+              handleRulerLabelClick(e, index);
+            }}
             onDoubleClick={(e) => {
               e.stopPropagation(); // Prevent double-click from reaching canvas
               handleRulerLabelDoubleClick(e, index);
             }}
-            onClick={(e) => {
-              e.stopPropagation(); // Prevent click from reaching canvas
-              handleRulerLabelClick(e, index);
-            }}>
+            style={getDistanceLabelStyle(ruler.startPoint, ruler.endPoint)}>
             {formatDistance(ruler.distance)}
           </div>
         </React.Fragment>
@@ -1656,19 +1654,19 @@ export const RulerDrawingLayer = (props: RulerDrawingLayerProps) => {
       {/* Render markers for ruler currently being drawn */}
       {isDrawing && startPoint && endPoint && (
         <>
-          <div className={styles.rulerMarker} style={getDrawingMarkerStyle(startPoint, drawingColor)} draggable='false' />
-          <div className={styles.rulerMarker} style={getDrawingMarkerStyle(endPoint, drawingColor)} draggable='false' />
+          <div className={styles.rulerMarker} draggable='false' style={getDrawingMarkerStyle(startPoint, drawingColor)} />
+          <div className={styles.rulerMarker} draggable='false' style={getDrawingMarkerStyle(endPoint, drawingColor)} />
           {distance !== null && angle !== null && (
             <div
               className={styles.rulerDistance}
-              style={getDrawingDistanceLabelStyle(startPoint, endPoint)}
               onClick={(e) => {
                 e.stopPropagation(); // Prevent click from reaching canvas
               }}
               onDoubleClick={(e) => {
                 e.stopPropagation(); // Prevent double-click from reaching canvas
                 // Only allow calibration for completed rulers
-              }}>
+              }}
+              style={getDrawingDistanceLabelStyle(startPoint, endPoint)}>
               {formatDistance(distance)}
             </div>
           )}
@@ -1678,6 +1676,9 @@ export const RulerDrawingLayer = (props: RulerDrawingLayerProps) => {
       {/* Calibration Menu - Only show for current page to avoid multiple dialogs */}
       {drawingMode === 'ruler' && pageNumber === currentPage && (
         <RulerCalibrationMenu
+          onClearRulers={clearRulers}
+          onDrawingCreated={onDrawingCreated}
+          pageNumber={pageNumber}
           pixelValue={
             selectedRulerForCalibration !== null && rulers[selectedRulerForCalibration]
               ? rulers[selectedRulerForCalibration].distance
@@ -1686,9 +1687,6 @@ export const RulerDrawingLayer = (props: RulerDrawingLayerProps) => {
                 : 0
           }
           rulers={rulers}
-          pageNumber={pageNumber}
-          onDrawingCreated={onDrawingCreated}
-          onClearRulers={clearRulers}
         />
       )}
     </>

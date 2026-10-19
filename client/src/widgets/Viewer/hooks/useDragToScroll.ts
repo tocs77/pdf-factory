@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 import { isSliderBeingDragged } from '../utils/dragControl/dragControl';
 
@@ -98,7 +98,7 @@ export const useDragToScroll = ({ containerRef, isEnabled, isMobile = false }: U
 
     const handleMouseDown = (e: MouseEvent) => {
       const targetElement = e.target as Node;
-      if (!containerRef.current || !containerRef.current.contains(targetElement)) {
+      if (!containerRef.current?.contains(targetElement)) {
         return;
       }
 
@@ -174,7 +174,7 @@ export const useDragToScroll = ({ containerRef, isEnabled, isMobile = false }: U
       if (!isMobile) return;
 
       const targetElement = e.target as Node;
-      if (!containerRef.current || !containerRef.current.contains(targetElement)) {
+      if (!containerRef.current?.contains(targetElement)) {
         return;
       }
 

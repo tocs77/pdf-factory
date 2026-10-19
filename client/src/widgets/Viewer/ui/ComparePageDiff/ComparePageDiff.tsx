@@ -1,18 +1,20 @@
-import { useEffect, useRef, useState, useContext } from 'react';
 import type { PDFPageProxy, RenderTask } from 'pdfjs-dist/types/src/display/api';
+import { useContext, useEffect, useRef, useState } from 'react';
+
 import { ViewerContext } from '../../model/context/viewerContext';
-import classes from './ComparePageDiff.module.scss';
 import { classNames } from '../../utils/classNames';
 
+import classes from './ComparePageDiff.module.scss';
+
 interface ComparePageDiffProps {
-  page: PDFPageProxy;
-  comparePage: PDFPageProxy | null; // Second page for comparison, might be null
-  pageNumber: number;
-  id: string;
   className?: string;
-  mainColor: string; // Color for unique content on the main page
+  comparePage: PDFPageProxy | null; // Second page for comparison, might be null
   comparisonColor: string; // Color for unique content on the comparison page
+  id: string;
+  mainColor: string; // Color for unique content on the main page
   onBecameVisible?: (pageNumber: number) => void;
+  page: PDFPageProxy;
+  pageNumber: number;
 }
 
 // Helper function to parse hex color (e.g., #RRGGBB) to RGB
@@ -176,7 +178,7 @@ export const ComparePageDiff = ({
 
     // Setup the result canvas using the maximum dimensions
     const resultCanvasSetup = setupCanvas(resultCanvasRef.current, resultViewport);
-    if (!resultCanvasSetup || !resultCanvasSetup.ctx) return;
+    if (!resultCanvasSetup?.ctx) return;
     const { ctx: resultCtx, canvas: resultCanvas } = resultCanvasSetup; // Need the actual canvas dimensions
 
     // Get context and image data from the primary canvas
@@ -309,7 +311,7 @@ export const ComparePageDiff = ({
     const currentViewport = pdfPage.getViewport({ scale, rotation, dontFlip: false });
     const canvasSetup = setupCanvas(canvasRef.current, currentViewport);
 
-    if (!canvasSetup || !canvasSetup.ctx) return;
+    if (!canvasSetup?.ctx) return;
 
     const { ctx, scale: renderScale } = canvasSetup; // Use the scale returned by setupCanvas
     ctx.scale(renderScale, renderScale); // Apply scaling for rendering
@@ -379,27 +381,27 @@ export const ComparePageDiff = ({
   }, [rotation, scale]);
 
   return (
-    <div ref={containerRef} className={classNames(classes.pageContainer, {}, [className])} id={id} data-page-number={pageNumber}>
+    <div className={classNames(classes.pageContainer, {}, [className])} data-page-number={pageNumber} id={id} ref={containerRef}>
       <div
-        ref={pageRef}
         className={classes.page}
+        ref={pageRef}
         style={{
           ...(rotation === 90 || rotation === 270 ? { width: 'auto', height: 'auto' } : {}),
         }}>
         <div
-          ref={canvasWrapperRef}
           className={classes.canvasWrapper}
+          ref={canvasWrapperRef}
           style={{
             ...(rotation === 90 || rotation === 270
               ? { width: 'auto', height: 'auto', display: 'flex', justifyContent: 'center', alignItems: 'center' }
               : {}),
           }}>
           {/* Hidden canvases used only for off-screen rendering and pixel access */}
-          <canvas ref={primaryCanvasRef} className={classes.pageCanvas} style={{ display: 'none' }} />
-          <canvas ref={compareCanvasRef} className={classes.pageCanvas} style={{ display: 'none' }} />
+          <canvas className={classes.pageCanvas} ref={primaryCanvasRef} style={{ display: 'none' }} />
+          <canvas className={classes.pageCanvas} ref={compareCanvasRef} style={{ display: 'none' }} />
 
           {/* Visible canvas displaying the final comparison result */}
-          <canvas ref={resultCanvasRef} className={classes.pageCanvas} />
+          <canvas className={classes.pageCanvas} ref={resultCanvasRef} />
         </div>
       </div>
     </div>

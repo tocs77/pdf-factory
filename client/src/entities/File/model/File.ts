@@ -1,4 +1,4 @@
-import { BaseModel } from '@/shared/types';
+import type { BaseModel } from '@/shared/types';
 
 export interface FileDto extends BaseModel {
   filename: string;

@@ -1,5 +1,8 @@
-import { instance, Response, parseErrorMessage } from '../axios';
-import { FileDto } from '@/entities/File';
+import type { AxiosResponse } from 'axios';
+
+import type { FileDto } from '@/entities/File';
+
+import { instance, parseErrorMessage, type Response } from '../axios';
 
 class FileController {
   async uploadFile(file: File): Response<void> {
@@ -33,9 +36,8 @@ class FileController {
   }
 
   async downloadBlobUrl(id: string): Response<string> {
-    let response;
     try {
-      response = await instance.get<ArrayBuffer>(`/files/${id}/download`, {
+      const response = await instance.get<ArrayBuffer>(`/files/${id}/download`, {
         responseType: 'arraybuffer',
         headers: {
           'Content-Type': 'application/json',
@@ -50,9 +52,8 @@ class FileController {
     }
   }
   async downloadBlob(id: string) {
-    let response;
     try {
-      response = await instance.get(`/files/${id}/download`, {
+      const response = await instance.get(`/files/${id}/download`, {
         responseType: 'arraybuffer',
         headers: {
           'Content-Type': 'application/json',
@@ -68,9 +69,9 @@ class FileController {
   }
 
   async downloadFile(id: string): Response<void> {
-    let response;
+    let response: AxiosResponse<ArrayBuffer>;
     try {
-      response = await instance.get(`/files/${id}/download`, {
+      response = await instance.get<ArrayBuffer>(`/files/${id}/download`, {
         responseType: 'arraybuffer',
         headers: {
           'Content-Type': 'application/json',
@@ -87,7 +88,7 @@ class FileController {
 
     if (contentDisposition) {
       const fileNameMatch = contentDisposition.match(/filename\*?=(?:UTF-8'')?([^;]+)/i);
-      if (fileNameMatch && fileNameMatch[1]) {
+      if (fileNameMatch?.[1]) {
         fileName = fileNameMatch[1];
         // Remove leading/trailing quotes if present
         fileName = fileName.replace(/^"|"$/g, '');
@@ -96,7 +97,7 @@ class FileController {
       } else {
         // Fallback for simpler filename= format if the above fails
         const simplerMatch = contentDisposition.match(/filename="?([^;"]+)"?/i);
-        if (simplerMatch && simplerMatch[1]) {
+        if (simplerMatch?.[1]) {
           fileName = simplerMatch[1];
           // Still decode and replace pluses, just in case
           fileName = decodeURIComponent(fileName.replace(/\+/g, ' '));

@@ -1,31 +1,31 @@
-import React from 'react';
+import type React from 'react';
 
 interface IconProps extends React.SVGProps<SVGSVGElement> {
-  size?: number | string;
   color?: string;
+  size?: number | string;
 }
 
 export const CompareDiffIcon: React.FC<IconProps> = ({ size = 16, color = 'black', ...rest }) => {
   return (
     <svg
-      xmlns='http://www.w3.org/2000/svg'
-      width={size}
-      height={size}
-      viewBox='0 0 24 24'
       fill='none'
+      height={size}
       stroke={color}
-      strokeWidth='2'
       strokeLinecap='round'
       strokeLinejoin='round'
+      strokeWidth='2'
+      viewBox='0 0 24 24'
+      width={size}
+      xmlns='http://www.w3.org/2000/svg'
       {...rest}>
       {/* First document slightly offset */}
-      <rect x='5' y='3' width='12' height='16' rx='1' />
+      <rect height='16' rx='1' width='12' x='5' y='3' />
       {/* Second document overlapping */}
-      <rect x='9' y='5' width='12' height='16' rx='1' />
+      <rect height='16' rx='1' width='12' x='9' y='5' />
       {/* Diff indicator lines */}
-      <line x1='12' y1='9' x2='16' y2='9' />
-      <line x1='12' y1='13' x2='18' y2='13' />
-      <line x1='12' y1='17' x2='14' y2='17' />
+      <line x1='12' x2='16' y1='9' y2='9' />
+      <line x1='12' x2='18' y1='13' y2='13' />
+      <line x1='12' x2='14' y1='17' y2='17' />
     </svg>
   );
 };

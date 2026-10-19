@@ -1,4 +1,5 @@
-import React, { useState, useRef, useCallback, useEffect, PropsWithChildren } from 'react';
+import type React from 'react';
+import { type PropsWithChildren, useCallback, useEffect, useRef, useState } from 'react';
 
 import { Portal } from '@/shared/UI/Portal';
 
@@ -7,17 +8,17 @@ import styles from './DraggableDialog.module.scss';
 type GrabAreaPosition = 'top' | 'bottom' | 'left' | 'right';
 
 interface DraggableDialogProps {
-  initialXPos?: number;
-  initialYPos?: number;
+  grabAreas?: GrabAreaPosition[];
   initialHeight?: number;
   initialWidth?: number;
+  initialXPos?: number;
+  initialYPos?: number;
   onClose?: () => void;
-  title?: string;
   onPositionChange?: (position: { x: number; y: number }) => void;
   onSizeChange?: (size: { width: number; height: number }) => void;
   resizable?: boolean;
   showHeader?: boolean;
-  grabAreas?: GrabAreaPosition[];
+  title?: string;
 }
 
 type ResizeHandle = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw' | null;
@@ -28,8 +29,8 @@ interface Position {
 }
 
 interface Size {
-  width: number;
   height: number;
+  width: number;
 }
 
 export const DraggableDialog = (props: PropsWithChildren<DraggableDialogProps>): React.ReactElement => {
@@ -203,8 +204,8 @@ export const DraggableDialog = (props: PropsWithChildren<DraggableDialogProps>):
   return (
     <Portal>
       <div
-        ref={dialogRef}
         className={`${styles.dialog} ${shouldAutoSize ? styles.autoSize : ''}`}
+        ref={dialogRef}
         style={{
           left: position.x,
           top: position.y,
@@ -279,8 +280,8 @@ export const DraggableDialog = (props: PropsWithChildren<DraggableDialogProps>):
         {/* Grab areas for dragging */}
         {grabAreas.map((position) => (
           <div
-            key={position}
             className={`${styles.grabArea} ${styles[`grabArea${position.charAt(0).toUpperCase() + position.slice(1)}`]}`}
+            key={position}
             onMouseDown={(e) => handleStart(e, 'drag')}
             onTouchStart={(e) => handleStart(e, 'drag')}
             title={`Drag from ${position}`}

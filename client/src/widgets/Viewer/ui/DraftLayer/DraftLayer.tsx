@@ -1,22 +1,21 @@
 import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import { ViewerContext } from '../../model/context/viewerContext';
-import { Drawing, DrawingMisc } from '../../model/types/Drawings';
-import { transformCoordinates } from '../../utils/rotationUtils';
+import type { Drawing, DrawingMisc } from '../../model/types/Drawings';
 import { captureDrawingImage } from '../../utils/captureDrawingImage';
-
-import { LineDrawingLayer } from '../LineDrawingLayer/LineDrawingLayer';
-import TextAreaDrawingLayer from '../TextAreaDrawingLayer/TextAreaDrawingLayer';
-import { FreeHandLayer } from '../FreeHandLayer/FreeHandLayer';
-import DrawRect from '../DrawRect/DrawRect';
+import { transformCoordinates } from '../../utils/rotationUtils';
 import CompleteDrawings from '../CompleteDrawings/CompleteDrawings';
+import DrawRect from '../DrawRect/DrawRect';
 import { ExtensionLineDrawingComponent } from '../ExtensionLineDrawingComponent/ExtensionLineDrawingComponent';
+import { FreeHandLayer } from '../FreeHandLayer/FreeHandLayer';
 import { ImageLayer } from '../ImageLayer/ImageLayer';
+import { LineDrawingLayer } from '../LineDrawingLayer/LineDrawingLayer';
 import { RulerDrawingLayer } from '../RulerDrawingLayer/RulerDrawingLayer';
+import TextAreaDrawingLayer from '../TextAreaDrawingLayer/TextAreaDrawingLayer';
 
 interface DraftLayerProps {
-  pageNumber: number;
   onDrawingCreated: (drawing: Omit<Drawing, 'id'>) => void;
+  pageNumber: number;
   pdfCanvasRef?: React.RefObject<HTMLCanvasElement>; // Reference to the PDF canvas
 }
 
@@ -111,12 +110,24 @@ export const DraftLayer = (props: DraftLayerProps) => {
     };
 
     // Iterate through all drawings and combine their bounding boxes
-    draftDrawing.pathes.forEach((drawing) => updateBoundsFromBox(combinedNormalizedBounds, drawing.boundingBox));
-    draftDrawing.rectangles.forEach((drawing) => updateBoundsFromBox(combinedNormalizedBounds, drawing.boundingBox));
-    draftDrawing.extensionLines.forEach((drawing) => updateBoundsFromBox(combinedNormalizedBounds, drawing.boundingBox));
-    draftDrawing.lines.forEach((drawing) => updateBoundsFromBox(combinedNormalizedBounds, drawing.boundingBox));
-    draftDrawing.textAreas.forEach((drawing) => updateBoundsFromBox(combinedNormalizedBounds, drawing.boundingBox));
-    draftDrawing.images.forEach((drawing) => updateBoundsFromBox(combinedNormalizedBounds, drawing.boundingBox));
+    draftDrawing.pathes.forEach((drawing) => {
+      updateBoundsFromBox(combinedNormalizedBounds, drawing.boundingBox);
+    });
+    draftDrawing.rectangles.forEach((drawing) => {
+      updateBoundsFromBox(combinedNormalizedBounds, drawing.boundingBox);
+    });
+    draftDrawing.extensionLines.forEach((drawing) => {
+      updateBoundsFromBox(combinedNormalizedBounds, drawing.boundingBox);
+    });
+    draftDrawing.lines.forEach((drawing) => {
+      updateBoundsFromBox(combinedNormalizedBounds, drawing.boundingBox);
+    });
+    draftDrawing.textAreas.forEach((drawing) => {
+      updateBoundsFromBox(combinedNormalizedBounds, drawing.boundingBox);
+    });
+    draftDrawing.images.forEach((drawing) => {
+      updateBoundsFromBox(combinedNormalizedBounds, drawing.boundingBox);
+    });
 
     // Add rulers to bounding box calculation - use the bounding box from the rulers drawing
     draftDrawing.rulers.forEach((rulersDrawing) => {
@@ -288,42 +299,42 @@ export const DraftLayer = (props: DraftLayerProps) => {
   return (
     <>
       {drawingMode === 'freehand' && (
-        <FreeHandLayer pageNumber={pageNumber} onDrawingCreated={handleDrawingAdded} pdfCanvasRef={pdfCanvasRef} draftMode />
+        <FreeHandLayer draftMode onDrawingCreated={handleDrawingAdded} pageNumber={pageNumber} pdfCanvasRef={pdfCanvasRef} />
       )}
       {drawingMode === 'rectangle' && (
-        <DrawRect pageNumber={pageNumber} onDrawingCreated={handleDrawingAdded} pdfCanvasRef={pdfCanvasRef} draftMode />
+        <DrawRect draftMode onDrawingCreated={handleDrawingAdded} pageNumber={pageNumber} pdfCanvasRef={pdfCanvasRef} />
       )}
       {drawingMode === 'extensionLine' && (
         <ExtensionLineDrawingComponent
-          pageNumber={pageNumber}
-          onDrawingCreated={handleDrawingAdded}
-          pdfCanvasRef={pdfCanvasRef}
           draftMode
+          onDrawingCreated={handleDrawingAdded}
+          pageNumber={pageNumber}
+          pdfCanvasRef={pdfCanvasRef}
         />
       )}
       {drawingMode === 'line' && (
-        <LineDrawingLayer pageNumber={pageNumber} onDrawingCreated={handleDrawingAdded} pdfCanvasRef={pdfCanvasRef} draftMode />
+        <LineDrawingLayer draftMode onDrawingCreated={handleDrawingAdded} pageNumber={pageNumber} pdfCanvasRef={pdfCanvasRef} />
       )}
       {drawingMode === 'textArea' && (
         <TextAreaDrawingLayer
-          pageNumber={pageNumber}
-          onDrawingCreated={handleDrawingAdded}
-          pdfCanvasRef={pdfCanvasRef}
           draftMode
+          onDrawingCreated={handleDrawingAdded}
+          pageNumber={pageNumber}
+          pdfCanvasRef={pdfCanvasRef}
         />
       )}
       {drawingMode === 'image' && (
-        <ImageLayer pageNumber={pageNumber} onDrawingCreated={handleDrawingAdded} pdfCanvasRef={pdfCanvasRef} draftMode />
+        <ImageLayer draftMode onDrawingCreated={handleDrawingAdded} pageNumber={pageNumber} pdfCanvasRef={pdfCanvasRef} />
       )}
       {drawingMode === 'ruler' && (
         <RulerDrawingLayer
-          pageNumber={pageNumber}
-          pdfCanvasRef={pdfCanvasRef}
           enableSnapPoints={false}
           onDrawingCreated={handleDrawingAdded}
+          pageNumber={pageNumber}
+          pdfCanvasRef={pdfCanvasRef}
         />
       )}
-      <CompleteDrawings ref={completeDrawingsCanvasRef} pageNumber={pageNumber} drawings={[draftDrawing]} />
+      <CompleteDrawings drawings={[draftDrawing]} pageNumber={pageNumber} ref={completeDrawingsCanvasRef} />
     </>
   );
 };

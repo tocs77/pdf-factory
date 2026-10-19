@@ -1,17 +1,20 @@
-import React, { useEffect } from 'react';
-import { DrawingStyle } from '../../model/types/Drawings';
+import type React from 'react';
+import { useEffect } from 'react';
+
+import type { DrawingStyle } from '../../model/types/Drawings';
+
 import classes from './FreeHandLayer.module.scss';
 
 interface TouchDrawingLayerProps {
   canvasRef: React.RefObject<HTMLCanvasElement>;
-  isDrawing: boolean;
   currentStyle: DrawingStyle;
   drawingMode: string;
-  onStartDrawing: (coordinates: { x: number; y: number }) => void;
-  onDraw: (coordinates: { x: number; y: number }) => void;
-  onEndDrawing: () => void;
   getRawCoordinates: (clientX: number, clientY: number) => { x: number; y: number };
   initializeCanvas: () => CanvasRenderingContext2D | null;
+  isDrawing: boolean;
+  onDraw: (coordinates: { x: number; y: number }) => void;
+  onEndDrawing: () => void;
+  onStartDrawing: (coordinates: { x: number; y: number }) => void;
 }
 
 export const TouchDrawingLayer = (props: TouchDrawingLayerProps) => {
@@ -101,5 +104,5 @@ export const TouchDrawingLayer = (props: TouchDrawingLayerProps) => {
     initializeCanvas,
   ]);
 
-  return <canvas ref={canvasRef} className={classes.drawingCanvas} data-testid='freehand-drawing-canvas-touch' />;
+  return <canvas className={classes.drawingCanvas} data-testid='freehand-drawing-canvas-touch' ref={canvasRef} />;
 };

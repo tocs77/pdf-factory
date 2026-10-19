@@ -1,22 +1,22 @@
-import { PDFPageProxy } from 'pdfjs-dist';
+import type { PDFPageProxy } from 'pdfjs-dist';
 import { useContext, useEffect, useRef } from 'react';
 
-import { ViewPage } from '../ViewPage/ViewPage';
+import { ViewerContext } from '../../model/context/viewerContext';
+import type { Drawing } from '../../model/types/Drawings';
 import { ComparePageDiff } from '../ComparePageDiff/ComparePageDiff';
 import { ComparePageSideBySide } from '../ComparePageSideBySide/ComparePageSideBySide';
-import { Drawing } from '../../model/types/Drawings';
-import { ViewerContext } from '../../model/context/viewerContext';
+import { ViewPage } from '../ViewPage/ViewPage';
 
 interface PageProps {
-  page: PDFPageProxy;
-  pageNumber: number;
+  className?: string;
   compareMode?: 'sideBySide' | 'diff' | 'none';
   comparePage?: PDFPageProxy | null;
-  drawings: Drawing[];
   drawingCreated: (drawing: Omit<Drawing, 'id'>) => void;
-  onDrawingClicked?: (id: string) => void;
-  className?: string;
+  drawings: Drawing[];
   mobile: boolean;
+  onDrawingClicked?: (id: string) => void;
+  page: PDFPageProxy;
+  pageNumber: number;
 }
 
 export const Page = (props: PageProps) => {
@@ -111,13 +111,13 @@ export const Page = (props: PageProps) => {
   if (compareMode === 'sideBySide') {
     return (
       <ComparePageSideBySide
-        key={pageKey}
-        page={page}
-        comparePage={comparePage}
-        pageNumber={pageNumber}
-        id={pageId}
         className={className}
+        comparePage={comparePage}
+        id={pageId}
+        key={pageKey}
         onBecameVisible={handlePageBecameVisible}
+        page={page}
+        pageNumber={pageNumber}
       />
     );
   }
@@ -126,15 +126,15 @@ export const Page = (props: PageProps) => {
   if (compareMode === 'diff') {
     return (
       <ComparePageDiff
-        key={pageKey}
-        page={page}
-        comparePage={comparePage}
-        pageNumber={pageNumber}
-        id={pageId}
         className={className}
-        mainColor='#FF0000'
+        comparePage={comparePage}
         comparisonColor='#0000FF'
+        id={pageId}
+        key={pageKey}
+        mainColor='#FF0000'
         onBecameVisible={handlePageBecameVisible}
+        page={page}
+        pageNumber={pageNumber}
       />
     );
   }
@@ -142,17 +142,17 @@ export const Page = (props: PageProps) => {
   // Normal page rendering
   return (
     <ViewPage
-      key={pageKey}
-      page={page}
-      pageNumber={pageNumber}
-      id={pageId}
       className={className}
       drawings={drawings.filter((d) => d.pageNumber === pageNumber)}
-      onDrawingCreated={drawingCreated}
+      id={pageId}
+      key={pageKey}
+      mobile={mobile}
       onBecameVisible={handlePageBecameVisible}
       onDrawingClicked={onDrawingClicked}
+      onDrawingCreated={drawingCreated}
+      page={page}
+      pageNumber={pageNumber}
       selectedPage={currentPage}
-      mobile={mobile}
     />
   );
 };

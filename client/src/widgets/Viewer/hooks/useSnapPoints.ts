@@ -1,9 +1,9 @@
-import { useState, useCallback, useRef } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 // Throttle utility function
 const throttle = (fn: Function, delay: number) => {
   let lastCall = 0;
-  return function (...args: any[]) {
+  return (...args: any[]) => {
     const now = Date.now();
     if (now - lastCall < delay) return;
     lastCall = now;
@@ -12,33 +12,33 @@ const throttle = (fn: Function, delay: number) => {
 };
 
 export interface PointOfInterest {
-  x: number;
-  y: number;
-  type: 'line-end' | 'corner' | 'intersection';
   confidence: number;
   direction?: number; // For line endpoints, the direction of the line
+  type: 'line-end' | 'corner' | 'intersection';
+  x: number;
+  y: number;
 }
 
 export interface UseSnapPointsOptions {
-  snapDetectionRadius: number;
-  snapMinDistance: number;
   maxVisibleSnapPoints: number;
-  snapUpdateDelay: number;
   mouseMovementThreshold: number;
   pdfCanvasRef: React.RefObject<HTMLCanvasElement> | undefined;
+  snapDetectionRadius: number;
+  snapMinDistance: number;
+  snapUpdateDelay: number;
 }
 
 export interface UseSnapPointsReturn {
-  pointsOfInterest: PointOfInterest[];
-  highlightedPointIndex: number | null;
-  snapTarget: { index: number; distance: number } | null;
   findPointsOfInterest: (x: number, y: number) => PointOfInterest[];
-  throttledFindPoints: (x: number, y: number) => void;
   hasMovedEnoughToUpdate: (x: number, y: number) => boolean;
-  setPointsOfInterest: React.Dispatch<React.SetStateAction<PointOfInterest[]>>;
-  setHighlightedPointIndex: React.Dispatch<React.SetStateAction<number | null>>;
-  setSnapTarget: React.Dispatch<React.SetStateAction<{ index: number; distance: number } | null>>;
+  highlightedPointIndex: number | null;
   lastUpdatePositionRef: React.MutableRefObject<{ x: number; y: number } | null>;
+  pointsOfInterest: PointOfInterest[];
+  setHighlightedPointIndex: React.Dispatch<React.SetStateAction<number | null>>;
+  setPointsOfInterest: React.Dispatch<React.SetStateAction<PointOfInterest[]>>;
+  setSnapTarget: React.Dispatch<React.SetStateAction<{ index: number; distance: number } | null>>;
+  snapTarget: { index: number; distance: number } | null;
+  throttledFindPoints: (x: number, y: number) => void;
 }
 
 // Improved edge detection using Sobel operators
@@ -375,7 +375,7 @@ export function useSnapPoints({
       if (!lastUpdatePositionRef.current) return true;
 
       const { x: lastX, y: lastY } = lastUpdatePositionRef.current;
-      const distMoved = Math.sqrt(Math.pow(x - lastX, 2) + Math.pow(y - lastY, 2));
+      const distMoved = Math.sqrt((x - lastX) ** 2 + (y - lastY) ** 2);
 
       return distMoved >= mouseMovementThreshold;
     },
@@ -393,7 +393,7 @@ export function useSnapPoints({
 
       // Calculate priority score for each point
       const scoredPoints = pointsOfInterest.map((point, index) => {
-        const distance = Math.sqrt(Math.pow(point.x - x, 2) + Math.pow(point.y - y, 2));
+        const distance = Math.sqrt((point.x - x) ** 2 + (point.y - y) ** 2);
 
         // Priority scoring: closer distance + higher confidence + type preference
         const typeBonus =

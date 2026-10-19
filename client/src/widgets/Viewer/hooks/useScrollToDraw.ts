@@ -1,17 +1,17 @@
-import { useCallback } from 'react';
-import { RefObject } from 'react';
-import { Drawing } from '../model/types/Drawings';
+import type { PDFPageProxy } from 'pdfjs-dist';
+import { type RefObject, useCallback } from 'react';
+
+import type { Drawing } from '../model/types/Drawings';
 import { scrollToPage } from '../utils/pageScrollUtils';
-import { PDFPageProxy } from 'pdfjs-dist';
 
 interface UseScrollToDrawParams {
   containerRef: RefObject<HTMLDivElement>;
   drawings: Drawing[];
+  pageRotations: Record<number, number>;
   pages: PDFPageProxy[];
+  scale: number;
   selectedPage: number;
   setSelectedPage: (page: number) => void;
-  scale: number;
-  pageRotations: Record<number, number>;
 }
 
 /**
@@ -78,7 +78,7 @@ export const useScrollToDraw = ({
         const pageHeight = pageRect.height;
 
         // Apply rotation transformation to drawing coordinates based on page rotation
-        let drawingLeft, drawingRight, drawingTop, drawingBottom;
+        let drawingLeft: number, drawingRight: number, drawingTop: number, drawingBottom: number;
 
         // Transform coordinates based on rotation angle
         switch (rotation) {

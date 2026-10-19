@@ -1,4 +1,4 @@
-import { TextCrossedOut } from '../../model/types/Drawings';
+import type { TextCrossedOut } from '../../model/types/Drawings';
 import { transformCoordinates } from '../rotationUtils';
 
 /**

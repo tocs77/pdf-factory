@@ -34,27 +34,27 @@ export interface MenuPosition {
 }
 
 export interface ViewerSchema {
-  scale: number;
-  drawingColor: string;
-  drawingLineWidth: number;
-  drawingOpacity: number; // Drawing opacity value from 0.25 to 1
-  drawingMode: DrawingMode;
-  drawingMenuPosition: MenuPosition; // Position of the drawing menu dialog
-  showThumbnails: boolean;
-  // Map of page numbers to rotation angles
-  pageRotations: Record<number, RotationAngle>;
-  // Whether the text layer is enabled
-  textLayerEnabled?: boolean;
-  currentDrawingPage: number; //-1 means no current drawing page   0 means all pages
-  currentPage: number; // Current selected/visible page
-  compareMode: 'none' | 'diff' | 'sideBySide'; // Type of comparison mode active
-  requestFinishDrawing: boolean; // Request to finish current drawing
-  requestCancelDrawing: boolean; // Request to cancel current drawing
   // Ruler calibration settings - map of page numbers to calibration settings
   calibration: Record<number, CalibrationSettings>;
+  compareMode: 'none' | 'diff' | 'sideBySide'; // Type of comparison mode active
+  currentDrawingPage: number; //-1 means no current drawing page   0 means all pages
+  currentPage: number; // Current selected/visible page
+  drawingColor: string;
+  drawingLineWidth: number;
+  drawingMenuPosition: MenuPosition; // Position of the drawing menu dialog
+  drawingMode: DrawingMode;
+  drawingOpacity: number; // Drawing opacity value from 0.25 to 1
   isMobile: boolean;
   isPinchZooming: boolean;
   isWheelZooming: boolean; // Track if user is actively zooming with wheel
+  // Map of page numbers to rotation angles
+  pageRotations: Record<number, RotationAngle>;
+  requestCancelDrawing: boolean; // Request to cancel current drawing
+  requestFinishDrawing: boolean; // Request to finish current drawing
+  scale: number;
+  showThumbnails: boolean;
+  // Whether the text layer is enabled
+  textLayerEnabled?: boolean;
   zoomWithCtrl: boolean; // Whether to require Ctrl key for wheel zoom
 }
 

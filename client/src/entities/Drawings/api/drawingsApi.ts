@@ -1,6 +1,6 @@
-import { rtkApi } from '@/shared/api/rtkApi/rtkApi';
-import { DrawingDto } from '@/widgets/Viewer';
 import { drawingController } from '@/shared/api';
+import { rtkApi } from '@/shared/api/rtkApi/rtkApi';
+import type { DrawingDto } from '@/widgets/Viewer';
 
 const drawingsApi = rtkApi.enhanceEndpoints({ addTagTypes: ['drawings', 'drawing'] }).injectEndpoints({
   endpoints: (build) => ({

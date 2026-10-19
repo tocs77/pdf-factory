@@ -1,5 +1,7 @@
 import { createRoot } from 'react-dom/client';
+
 import App from '@/App/App';
+
 import { StoreProvider } from './App/providers/StoreProvider';
 import './pdf.worker.entry.ts';
 

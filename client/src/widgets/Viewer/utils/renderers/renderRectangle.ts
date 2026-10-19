@@ -1,4 +1,4 @@
-import { Rectangle } from '../../model/types/Drawings';
+import type { Rectangle } from '../../model/types/Drawings';
 import { transformCoordinates } from '../rotationUtils';
 
 /**

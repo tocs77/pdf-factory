@@ -1,15 +1,18 @@
-import React, { useEffect, useRef, useState, useContext } from 'react';
+import type React from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+
 import { ViewerContext } from '../../model/context/viewerContext';
-import { normalizeCoordinatesToZeroRotation } from '../../utils/rotationUtils';
-import { Drawing, ImageAnnotation } from '../../model/types/Drawings';
+import type { Drawing, ImageAnnotation } from '../../model/types/Drawings';
 import { resizeImageToFit } from '../../utils/resizeImageToFit';
+import { normalizeCoordinatesToZeroRotation } from '../../utils/rotationUtils';
+
 import classes from './ImageLayer.module.scss'; // Assuming you have a similar CSS module
 
 interface ImageLayerProps {
-  pageNumber: number;
-  onDrawingCreated: (drawing: Drawing) => void;
-  pdfCanvasRef?: React.RefObject<HTMLCanvasElement>; // Reference to the main PDF canvas
   draftMode?: boolean;
+  onDrawingCreated: (drawing: Drawing) => void;
+  pageNumber: number;
+  pdfCanvasRef?: React.RefObject<HTMLCanvasElement>; // Reference to the main PDF canvas
 }
 
 export const ImageLayer = (props: ImageLayerProps) => {
@@ -390,35 +393,35 @@ export const ImageLayer = (props: ImageLayerProps) => {
     <>
       {drawingMode === 'image' && (
         <canvas
-          ref={overlayCanvasRef}
           className={classes.imageLayerCanvas}
+          data-testid={`image-layer-canvas-${pageNumber}`}
           onMouseDown={startDrawing}
+          onMouseLeave={endDrawing}
           onMouseMove={drawSelectionRectangle}
           onMouseUp={endDrawing}
-          onMouseLeave={endDrawing}
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
           onTouchCancel={handleTouchEnd}
-          data-testid={`image-layer-canvas-${pageNumber}`}
+          onTouchEnd={handleTouchEnd}
+          onTouchMove={handleTouchMove}
+          onTouchStart={handleTouchStart}
+          ref={overlayCanvasRef}
         />
       )}
 
       {dialogPosition && (
         <div
           className={classes.imageDialog}
+          onClick={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          ref={dialogRef}
           style={{
             left: `${dialogPosition.left}px`,
             top: `${dialogPosition.top}px`,
             position: 'fixed',
             transform: 'translate(-50%, -50%)',
-          }}
-          ref={dialogRef}
-          onClick={(e) => e.stopPropagation()}
-          onMouseDown={(e) => e.stopPropagation()}>
+          }}>
           <div className={classes.dialogContent}>
             <span className={classes.dialogText}>{'Вставьте картинку из буфера или'}</span>
-            <button onClick={handleSelectFileClick} onTouchEnd={handleSelectFileTouch} className={classes.dialogButton}>
+            <button className={classes.dialogButton} onClick={handleSelectFileClick} onTouchEnd={handleSelectFileTouch}>
               {'Выберите файл...'}
             </button>
           </div>
@@ -426,12 +429,12 @@ export const ImageLayer = (props: ImageLayerProps) => {
       )}
 
       <input
-        type='file'
         accept='image/*'
+        data-testid={`image-layer-input-${pageNumber}`}
+        onChange={handleFileSelected}
         ref={fileInputRef}
         style={{ display: 'none' }}
-        onChange={handleFileSelected}
-        data-testid={`image-layer-input-${pageNumber}`}
+        type='file'
       />
     </>
   );

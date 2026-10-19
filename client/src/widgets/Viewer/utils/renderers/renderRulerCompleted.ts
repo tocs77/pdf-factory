@@ -1,19 +1,19 @@
+import type { CalibrationSettings } from '../../model/types/viewerSchema';
 import { transformCoordinates } from '../rotationUtils';
-import { CalibrationSettings } from '../../model/types/viewerSchema';
 
 interface Ruler {
-  id: number;
-  startPoint: { x: number; y: number };
-  endPoint: { x: number; y: number };
-  distance: number;
   angle: number;
   color: string;
+  distance: number;
+  endPoint: { x: number; y: number };
+  id: number;
+  startPoint: { x: number; y: number };
 }
 
 interface RenderRulerCompletedOptions {
-  rulers: Ruler[];
-  drawingLineWidth: number;
   calibration: CalibrationSettings;
+  drawingLineWidth: number;
+  rulers: Ruler[];
 }
 
 // Constants for arrow rendering

@@ -1,18 +1,18 @@
-import { transformCoordinates, normalizeCoordinatesToZeroRotation } from '../rotationUtils';
-import { PointOfInterest } from '../../hooks/useSnapPoints';
+import type { PointOfInterest } from '../../hooks/useSnapPoints';
+import { normalizeCoordinatesToZeroRotation, transformCoordinates } from '../rotationUtils';
 
 interface Ruler {
-  id: number;
-  startPoint: { x: number; y: number };
-  endPoint: { x: number; y: number };
-  distance: number;
   angle: number;
   color: string;
+  distance: number;
+  endPoint: { x: number; y: number };
+  id: number;
+  startPoint: { x: number; y: number };
 }
 
 interface PreviewRuler {
-  startPoint: { x: number; y: number };
   endPoint: { x: number; y: number };
+  startPoint: { x: number; y: number };
 }
 
 // Helper function to convert color string to rgba with opacity
@@ -44,15 +44,15 @@ export const colorToRgba = (color: string, opacity: number = 0.95): string => {
 };
 
 interface RenderRulerOptions {
-  rulers: Ruler[];
-  previewRuler?: PreviewRuler | null;
-  previewColor?: string;
   drawingLineWidth: number;
   enableSnapPoints?: boolean;
-  pointsOfInterest?: PointOfInterest[];
   highlightedPointIndex?: number | null;
-  snapTarget?: { index: number; distance: number } | null;
   maxVisibleSnapPoints?: number;
+  pointsOfInterest?: PointOfInterest[];
+  previewColor?: string;
+  previewRuler?: PreviewRuler | null;
+  rulers: Ruler[];
+  snapTarget?: { index: number; distance: number } | null;
 }
 
 /**

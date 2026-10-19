@@ -1,4 +1,4 @@
-import { TextArea } from '../../model/types/Drawings';
+import type { TextArea } from '../../model/types/Drawings';
 import { transformCoordinates } from '../rotationUtils';
 
 /**

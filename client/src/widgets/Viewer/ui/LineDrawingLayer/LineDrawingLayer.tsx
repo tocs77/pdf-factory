@@ -1,15 +1,18 @@
-import React, { useEffect, useRef, useState, useContext } from 'react';
+import type React from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+
 import { ViewerContext } from '../../model/context/viewerContext';
-import { normalizeCoordinatesToZeroRotation } from '../../utils/rotationUtils';
+import type { Drawing, DrawingStyle } from '../../model/types/Drawings';
 import { captureDrawingImage } from '../../utils/captureDrawingImage';
-import { Drawing, DrawingStyle } from '../../model/types/Drawings';
+import { normalizeCoordinatesToZeroRotation } from '../../utils/rotationUtils';
+
 import styles from './LineDrawingLayer.module.scss';
 
 interface LineDrawingLayerProps {
-  pageNumber: number;
-  onDrawingCreated: (drawing: Drawing) => void;
-  pdfCanvasRef?: React.RefObject<HTMLCanvasElement>; // Reference to the PDF canvas
   draftMode?: boolean;
+  onDrawingCreated: (drawing: Drawing) => void;
+  pageNumber: number;
+  pdfCanvasRef?: React.RefObject<HTMLCanvasElement>; // Reference to the PDF canvas
 }
 
 export const LineDrawingLayer = (props: LineDrawingLayerProps) => {
@@ -342,7 +345,7 @@ export const LineDrawingLayer = (props: LineDrawingLayerProps) => {
     }));
 
     // Capture the image only if not in draft mode
-    let image;
+    let image: string | undefined;
     if (!draftMode) {
       image = captureDrawingImage(pdfCanvasRef?.current || null, canvas, boundingBox);
     }
@@ -442,13 +445,13 @@ export const LineDrawingLayer = (props: LineDrawingLayerProps) => {
   return (
     <>
       <canvas
-        ref={canvasRef}
         className={styles.lineDrawingCanvas}
+        data-testid='line-drawing-canvas'
         onMouseDown={startDrawing}
+        onMouseLeave={endDrawing}
         onMouseMove={draw}
         onMouseUp={endDrawing}
-        onMouseLeave={endDrawing}
-        data-testid='line-drawing-canvas'
+        ref={canvasRef}
       />
       {!draftMode && (
         <div className={styles.controlsContainer}>

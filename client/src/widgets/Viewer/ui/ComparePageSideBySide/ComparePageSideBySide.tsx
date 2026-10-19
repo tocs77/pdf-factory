@@ -1,17 +1,20 @@
-import React, { useEffect, useRef, useState, useContext, useCallback } from 'react';
 import type { PDFPageProxy } from 'pdfjs-dist';
+import type React from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+
 import { ViewerContext } from '../../model/context/viewerContext';
-import classes from './ComparePageSideBySide.module.scss';
 import { classNames } from '../../utils/classNames';
-import { setSliderDragging, forceReleaseDrag } from '../../utils/dragControl/dragControl';
+import { forceReleaseDrag, setSliderDragging } from '../../utils/dragControl/dragControl';
+
+import classes from './ComparePageSideBySide.module.scss';
 
 interface ComparePageSideBySideProps {
-  page: PDFPageProxy;
-  comparePage: PDFPageProxy | null;
-  pageNumber: number;
-  id: string;
   className?: string;
+  comparePage: PDFPageProxy | null;
+  id: string;
   onBecameVisible?: (pageNumber: number) => void;
+  page: PDFPageProxy;
+  pageNumber: number;
 }
 
 export const ComparePageSideBySide: React.FC<ComparePageSideBySideProps> = ({
@@ -292,15 +295,15 @@ export const ComparePageSideBySide: React.FC<ComparePageSideBySideProps> = ({
   };
 
   return (
-    <div ref={containerRef} className={classNames(classes.pageContainer, {}, [className])} id={id} data-page-number={pageNumber}>
+    <div className={classNames(classes.pageContainer, {}, [className])} data-page-number={pageNumber} id={id} ref={containerRef}>
       {shouldRender && (
-        <div ref={sideBySideContainerRef} className={classes.sideBySideWrapper}>
+        <div className={classes.sideBySideWrapper} ref={sideBySideContainerRef}>
           <div
             className={classNames(classes.pageHalf, {}, [classes.comparePage])}
             style={{ clipPath: `inset(0 0 0 ${sliderPosition}%)` }}>
             <div className={classes.canvasContainer}>
               {comparePage ? (
-                <canvas id={`compare-canvas-${pageNumber}`} ref={compareCanvasRef} className={classes.pageCanvas} />
+                <canvas className={classes.pageCanvas} id={`compare-canvas-${pageNumber}`} ref={compareCanvasRef} />
               ) : (
                 <div className={classes.noComparePage}>No comparison page selected</div>
               )}
@@ -309,21 +312,21 @@ export const ComparePageSideBySide: React.FC<ComparePageSideBySideProps> = ({
 
           <div className={classes.pageHalf} style={{ clipPath: `inset(0 ${100 - sliderPosition}% 0 0)` }}>
             <div className={classes.canvasContainer}>
-              {page && <canvas id={`primary-canvas-${pageNumber}`} ref={primaryCanvasRef} className={classes.pageCanvas} />}
+              {page && <canvas className={classes.pageCanvas} id={`primary-canvas-${pageNumber}`} ref={primaryCanvasRef} />}
             </div>
           </div>
 
           <div
-            ref={sliderRef}
             className={classNames(classes.sliderHandle, {}, ['sliderHandle'])}
-            style={{ left: `${sliderPosition}%` }}
+            data-dragscroll-ignore='true'
             onMouseDown={handleSliderMouseDown}
-            onTouchStart={handleSliderTouchStart}
             onMouseMove={(e) => isDraggingSlider && e.stopPropagation()}
             onMouseUp={(e) => isDraggingSlider && e.stopPropagation()}
-            onTouchMove={(e) => isDraggingSlider && e.stopPropagation()}
             onTouchEnd={(e) => isDraggingSlider && e.stopPropagation()}
-            data-dragscroll-ignore='true'>
+            onTouchMove={(e) => isDraggingSlider && e.stopPropagation()}
+            onTouchStart={handleSliderTouchStart}
+            ref={sliderRef}
+            style={{ left: `${sliderPosition}%` }}>
             <div className={classNames(classes.sliderLine, {}, ['sliderLine'])}></div>
           </div>
         </div>

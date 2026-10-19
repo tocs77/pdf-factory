@@ -1,4 +1,4 @@
-import { BaseQueryFn, createApi } from '@reduxjs/toolkit/query/react';
+import { type BaseQueryFn, createApi } from '@reduxjs/toolkit/query/react';
 
 const customBaseQuery: BaseQueryFn = async (arg: Promise<Response>, { signal, dispatch, getState }, extraOptions) => {
   const res = await arg;

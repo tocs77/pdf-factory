@@ -1,6 +1,6 @@
-import { DrawingDto } from '@/widgets/Viewer';
+import type { DrawingDto } from '@/widgets/Viewer';
 
-import { instance, Response, parseErrorMessage } from '../axios';
+import { instance, parseErrorMessage, type Response } from '../axios';
 
 class DrawingController {
   // Create a new drawing

@@ -3,9 +3,10 @@ import { useContext } from 'react';
 import { DraggableDialog } from '@/shared/UI/DraggableDialog';
 
 import { ViewerContext } from '../../model/context/viewerContext';
+import type { DrawingMode } from '../../model/types/viewerSchema';
 import { isLightColor } from '../../utils/textToolUtils';
+
 import styles from './DrawingMenu.module.scss';
-import { DrawingMode } from '../../model/types/viewerSchema';
 
 export const DrawingMenu = () => {
   const { state, dispatch } = useContext(ViewerContext);
@@ -70,12 +71,12 @@ export const DrawingMenu = () => {
 
   return (
     <DraggableDialog
+      grabAreas={['left', 'right']}
       initialXPos={drawingMenuPosition.x}
       initialYPos={drawingMenuPosition.y}
-      showHeader={false}
-      grabAreas={['left', 'right']}
       onPositionChange={handlePositionChange}
-      resizable={false}>
+      resizable={false}
+      showHeader={false}>
       <div className={styles.drawingMenuContainer} data-dragscroll-ignore='true'>
         <div className={styles.drawingOptions}>
           {(!isAutoFinishMode || isOnlyDoneMode) && (
@@ -83,38 +84,38 @@ export const DrawingMenu = () => {
               <button
                 className={styles.actionButton}
                 onClick={handleFinishClick}
-                title='Завершить рисование'
                 style={{
                   backgroundColor: drawingColor,
                   color: isLightColor(drawingColor) ? '#333' : 'white',
-                }}>
+                }}
+                title='Завершить рисование'>
                 <svg
-                  xmlns='http://www.w3.org/2000/svg'
-                  width='16'
-                  height='16'
-                  viewBox='0 0 24 24'
                   fill='none'
+                  height='16'
                   stroke='currentColor'
-                  strokeWidth='3'
                   strokeLinecap='round'
-                  strokeLinejoin='round'>
+                  strokeLinejoin='round'
+                  strokeWidth='3'
+                  viewBox='0 0 24 24'
+                  width='16'
+                  xmlns='http://www.w3.org/2000/svg'>
                   <polyline points='20 6 9 17 4 12'></polyline>
                 </svg>
-                <span>Готово</span>
+                <span>{'Завершить'}</span>
               </button>
               <button
                 className={`${styles.actionButton} ${styles.cancelButton}`}
                 onClick={handleCancelClick}
                 title='Отменить рисование'>
                 <svg
-                  xmlns='http://www.w3.org/2000/svg'
-                  width='16'
-                  height='16'
-                  viewBox='0 0 24 24'
                   fill='none'
-                  stroke='currentColor'>
-                  <line x1='18' y1='6' x2='6' y2='18'></line>
-                  <line x1='6' y1='6' x2='18' y2='18'></line>
+                  height='16'
+                  stroke='currentColor'
+                  viewBox='0 0 24 24'
+                  width='16'
+                  xmlns='http://www.w3.org/2000/svg'>
+                  <line x1='18' x2='6' y1='6' y2='18'></line>
+                  <line x1='6' x2='18' y1='6' y2='18'></line>
                 </svg>
                 <span>Отмена</span>
               </button>
@@ -126,12 +127,12 @@ export const DrawingMenu = () => {
               <div className={styles.colorOptions}>
                 {colorOptions.map((color) => (
                   <button
-                    key={color}
-                    className={`${styles.colorOption} ${color === drawingColor ? styles.active : ''}`}
-                    style={{ backgroundColor: color }}
-                    onClick={() => changeDrawingColor(color)}
-                    title={`Установить цвет: ${color}`}
                     aria-label={`Установить цвет: ${color}`}
+                    className={`${styles.colorOption} ${color === drawingColor ? styles.active : ''}`}
+                    key={color}
+                    onClick={() => changeDrawingColor(color)}
+                    style={{ backgroundColor: color }}
+                    title={`Установить цвет: ${color}`}
                   />
                 ))}
               </div>
@@ -143,11 +144,11 @@ export const DrawingMenu = () => {
               <div className={styles.lineWidthOptions}>
                 {lineWidthOptions.map((width) => (
                   <button
-                    key={width}
+                    aria-label={isTextAreaMode ? `Установить размер текста: ${width}` : `Установить толщину линии: ${width}`}
                     className={`${styles.lineWidthOption} ${width === drawingLineWidth ? styles.active : ''}`}
+                    key={width}
                     onClick={() => changeLineWidth(width)}
-                    title={isTextAreaMode ? `Установить размер текста: ${width}` : `Установить толщину линии: ${width}`}
-                    aria-label={isTextAreaMode ? `Установить размер текста: ${width}` : `Установить толщину линии: ${width}`}>
+                    title={isTextAreaMode ? `Установить размер текста: ${width}` : `Установить толщину линии: ${width}`}>
                     {isTextAreaMode ? (
                       <div style={{ fontSize: `${10 + width * 2}px`, fontWeight: 'bold' }}>T</div>
                     ) : (
@@ -166,11 +167,11 @@ export const DrawingMenu = () => {
                   const transparencyPercent = Math.round((1 - opacity) * 100);
                   return (
                     <button
-                      key={opacity}
+                      aria-label={`Установить прозрачность: ${transparencyPercent}%`}
                       className={`${styles.opacityOption} ${opacity === drawingOpacity ? styles.active : ''}`}
+                      key={opacity}
                       onClick={() => changeOpacity(opacity)}
-                      title={`Установить прозрачность: ${transparencyPercent}%`}
-                      aria-label={`Установить прозрачность: ${transparencyPercent}%`}>
+                      title={`Установить прозрачность: ${transparencyPercent}%`}>
                       <div
                         style={{
                           width: '20px',

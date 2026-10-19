@@ -1,8 +1,9 @@
-import { PayloadAction, createSlice } from '@reduxjs/toolkit';
+import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 
-import { VIEWER_PAGE_SLICE_NAME, ViewerPageSchema } from '../types/ViewerPageSchema';
-import { Drawing } from '@/widgets/Viewer';
 import { generateUUID } from '@/shared/utils';
+import type { Drawing } from '@/widgets/Viewer';
+
+import { VIEWER_PAGE_SLICE_NAME, type ViewerPageSchema } from '../types/ViewerPageSchema';
 
 const initialState: ViewerPageSchema = {
   drawings: [],

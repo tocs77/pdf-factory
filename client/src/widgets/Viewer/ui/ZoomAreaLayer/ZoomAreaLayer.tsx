@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState, useContext } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+
 import { ViewerContext } from '../../model/context/viewerContext';
 import { normalizeCoordinatesToZeroRotation, transformCoordinates } from '../../utils/rotationUtils';
+
 import styles from './ZoomAreaLayer.module.scss';
 
 interface ZoomAreaLayerProps {
@@ -254,13 +256,13 @@ export const ZoomAreaLayer = (props: ZoomAreaLayerProps) => {
 
   return (
     <canvas
-      ref={canvasRef}
       className={styles.zoomAreaCanvas}
+      data-testid='zoom-area-canvas'
       onMouseDown={startSelection}
+      onMouseLeave={endSelection}
       onMouseMove={updateSelection}
       onMouseUp={endSelection}
-      onMouseLeave={endSelection}
-      data-testid='zoom-area-canvas'
+      ref={canvasRef}
     />
   );
 };

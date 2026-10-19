@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef } from 'react';
 import { usePinch } from '@use-gesture/react';
+import { useCallback, useEffect, useRef } from 'react';
 
-import { Action } from '../model/types/viewerSchema';
+import type { Action } from '../model/types/viewerSchema';
 
 // Zoom configuration constants
 const ZOOM_FINALIZE_DELAY_MS = 500; // Wait 500ms after last pinch event before finalizing
@@ -10,10 +10,10 @@ const MAX_ZOOM_SCALE = 5; // Maximum zoom level (500%)
 const ZOOM_TRANSITION_DURATION = '0.05s'; // CSS transition duration
 
 interface UseZoomToPinchProps {
-  scale: number;
-  dispatch: React.Dispatch<Action>;
   containerRef: React.RefObject<HTMLDivElement>;
+  dispatch: React.Dispatch<Action>;
   isEnabled: boolean;
+  scale: number;
 }
 
 export const useZoomToPinch = ({ scale, dispatch, containerRef, isEnabled }: UseZoomToPinchProps) => {

@@ -1,16 +1,16 @@
 export interface BoundingBox {
-  top: number;
+  bottom: number;
   left: number;
   right: number;
-  bottom: number;
+  top: number;
 }
 
 export interface DrawingDto {
-  id: string;
-  fileId: string;
-  type: string;
-  pageNumber: number;
-  image: string;
   boundingBox: BoundingBox;
   data: string;
+  fileId: string;
+  id: string;
+  image: string;
+  pageNumber: number;
+  type: string;
 }

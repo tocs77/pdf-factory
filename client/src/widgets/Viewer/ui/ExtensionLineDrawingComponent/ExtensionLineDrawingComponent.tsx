@@ -1,18 +1,20 @@
-import React, { useEffect, useRef, useContext, useState, useCallback } from 'react';
+import type React from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import { ViewerContext } from '../../model/context/viewerContext';
-import { normalizeCoordinatesToZeroRotation } from '../../utils/rotationUtils';
-import { captureDrawingImage } from '../../utils/captureDrawingImage';
-import { Drawing, ExtensionLine } from '../../model/types/Drawings';
-import classes from './ExtensionLineDrawingComponent.module.scss';
-import { renderExtensionLine } from '../../utils/renderers/renderExtensionLine';
+import type { Drawing, ExtensionLine } from '../../model/types/Drawings';
 import { calculateExtensionLineBoundingBox } from '../../utils/calculateExtensionLineBoundingBox';
+import { captureDrawingImage } from '../../utils/captureDrawingImage';
+import { renderExtensionLine } from '../../utils/renderers/renderExtensionLine';
+import { normalizeCoordinatesToZeroRotation } from '../../utils/rotationUtils';
+
+import classes from './ExtensionLineDrawingComponent.module.scss';
 
 interface ExtensionLineDrawingComponentProps {
-  pageNumber: number;
-  onDrawingCreated: (drawing: Drawing) => void;
-  pdfCanvasRef?: React.RefObject<HTMLCanvasElement>; // Reference to the PDF canvas
   draftMode?: boolean;
+  onDrawingCreated: (drawing: Drawing) => void;
+  pageNumber: number;
+  pdfCanvasRef?: React.RefObject<HTMLCanvasElement>; // Reference to the PDF canvas
 }
 
 export const ExtensionLineDrawingComponent = (props: ExtensionLineDrawingComponentProps) => {
@@ -203,7 +205,7 @@ export const ExtensionLineDrawingComponent = (props: ExtensionLineDrawingCompone
     };
 
     // Capture the image with the accurate bounding box
-    let image;
+    let image: string | undefined;
     if (!draftMode) {
       image = captureDrawingImage(pdfCanvasRef?.current || null, canvas, boundingBox);
     }
@@ -353,23 +355,23 @@ export const ExtensionLineDrawingComponent = (props: ExtensionLineDrawingCompone
   return (
     <>
       <canvas
-        ref={canvasRef}
         className={classes.extensionLineCanvas}
+        data-testid='extensionLine-drawing-canvas'
+        onKeyDown={handleKeyDown}
         onMouseDown={handleMouseDown}
+        onMouseLeave={handleMouseLeave}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseLeave}
-        onKeyDown={handleKeyDown}
+        ref={canvasRef}
         tabIndex={0} // Make canvas focusable
-        data-testid='extensionLine-drawing-canvas'
       />
 
       {showTextInput && currentMousePosition && (
         <div
-          ref={textInputContainerRef}
           className={classes.textInputContainer}
-          onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
+          onMouseDown={(e) => e.stopPropagation()}
+          ref={textInputContainerRef}
           style={{
             left: `${currentMousePosition.x + 10}px`, // Offset from arrow tail
             top: `${currentMousePosition.y - 60}px`, // Position above arrow tail
@@ -377,17 +379,17 @@ export const ExtensionLineDrawingComponent = (props: ExtensionLineDrawingCompone
             height: '60px',
           }}>
           <textarea
-            ref={textareaRef}
             className={classes.textInput}
-            value={text}
             onChange={handleTextChange}
             placeholder='Введите текст выноски...'
+            ref={textareaRef}
             style={{
               color: drawingColor,
             }}
+            value={text}
           />
           <button className={classes.finishButton} onClick={handleFinishDrawing}>
-            Готово
+            {'Завершить'}
           </button>
         </div>
       )}

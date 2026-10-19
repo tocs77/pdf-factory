@@ -1,7 +1,8 @@
-import React, { useReducer, ReactNode, useEffect, useMemo, useRef } from 'react';
+import type React from 'react';
+import { type ReactNode, useEffect, useMemo, useReducer, useRef } from 'react';
 
-import { ViewerContext, viewerReducer, initialViewerState } from './viewerContext';
-import { saveViewerState, restoreViewerState } from '../utils/persistViewerState';
+import { restoreViewerState, saveViewerState } from '../utils/persistViewerState';
+import { initialViewerState, ViewerContext, viewerReducer } from './viewerContext';
 
 interface ViewerProviderProps {
   children: ReactNode;

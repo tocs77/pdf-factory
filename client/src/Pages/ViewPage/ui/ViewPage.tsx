@@ -1,20 +1,26 @@
-import { useParams, useSearchParams } from 'react-router';
 import { useEffect, useRef, useState } from 'react';
-import { useAppSelector } from '@/shared/hooks';
-import { useGetFileBlobUrlQuery } from '@/entities/File';
-import { convertDrawingDtoToDrawing, convertDrawingToDrawingDto, PdfViewer, PdfViewerRef, Drawing } from '@/widgets/Viewer';
+import { useParams, useSearchParams } from 'react-router';
 
-import { useAppDispatch } from '@/shared/hooks';
-
-import { viewerPageActions } from '../model/slice/viewerPageSlice';
-import { viewerPageSelectors } from '../model/selectors/viewerPageSelectors';
-import classes from './ViewPage.module.scss';
 import {
-  useGetDrawingsQuery,
   useCreateDrawingMutation,
   useDeleteDrawingMutation,
   useDeleteDrawingsByFileMutation,
+  useGetDrawingsQuery,
 } from '@/entities/Drawings';
+import { useGetFileBlobUrlQuery } from '@/entities/File';
+import { useAppDispatch, useAppSelector } from '@/shared/hooks';
+import {
+  convertDrawingDtoToDrawing,
+  convertDrawingToDrawingDto,
+  type Drawing,
+  PdfViewer,
+  type PdfViewerRef,
+} from '@/widgets/Viewer';
+
+import { viewerPageSelectors } from '../model/selectors/viewerPageSelectors';
+import { viewerPageActions } from '../model/slice/viewerPageSlice';
+
+import classes from './ViewPage.module.scss';
 
 // Function to detect if current device is a touchscreen
 const detectTouchscreen = (): boolean => {
@@ -97,50 +103,50 @@ export const ViewPage = () => {
   return (
     <div className={classes.ViewPage}>
       <PdfViewer
+        compareFileId={compare || undefined}
+        compareUrl={compareFileBlobUrl || undefined}
+        drawingCreated={handleDrawingCreated}
+        drawings={drawings}
+        fileId={id}
+        id={id}
+        isMobile={isMobile}
+        onDrawingClicked={pdfDrawingClicked}
         ref={pdfViewerRef}
         url={fileBlobUrl || ''}
-        drawings={drawings}
-        drawingCreated={handleDrawingCreated}
-        compareUrl={compareFileBlobUrl || undefined}
-        compareFileId={compare || undefined}
-        fileId={id}
-        onDrawingClicked={pdfDrawingClicked}
-        isMobile={isMobile}
-        id={id}
       />
 
       <div className={classes.drawings} ref={drawingsContainerRef}>
         {drawings.length > 0 && (
           <button
-            type='button'
-            onClick={deleteAllDrawingsHandle}
             className={classes.deleteAllButton}
-            style={{ marginBottom: '8px' }}>
+            onClick={deleteAllDrawingsHandle}
+            style={{ marginBottom: '8px' }}
+            type='button'>
             Удалить все
           </button>
         )}
         {drawings.map((drawing: Drawing) => (
           <div
-            key={drawing.id}
+            aria-label={`View ${drawing.type} drawing`}
             className={classes.drawing}
+            data-drawing-id={drawing.id}
+            key={drawing.id}
             onClick={() => handleDrawingClick(drawing.id)}
             role='button'
-            tabIndex={0}
-            data-drawing-id={drawing.id}
-            aria-label={`View ${drawing.type} drawing`}>
+            tabIndex={0}>
             <div
+              aria-label='Delete drawing'
               className={classes.deleteIcon}
               onClick={(e) => {
                 e.stopPropagation();
                 deleteDrawingHandle(drawing.id);
               }}
-              role='button'
-              aria-label='Delete drawing'>
-              <svg width='16' height='16' viewBox='0 0 24 24' fill='none' xmlns='http://www.w3.org/2000/svg'>
+              role='button'>
+              <svg fill='none' height='16' viewBox='0 0 24 24' width='16' xmlns='http://www.w3.org/2000/svg'>
                 <path d='M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z' fill='red' />
               </svg>
             </div>
-            <img src={drawing.image} alt={drawing.type} className={classes.drawingImage} />
+            <img alt={drawing.type} className={classes.drawingImage} src={drawing.image} />
           </div>
         ))}
       </div>

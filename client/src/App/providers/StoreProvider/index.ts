@@ -1,4 +1,4 @@
-export { StoreProvider } from './ui/StoreProvider';
-export { createReduxStore } from './config/store';
+export type { ReduxStoreWithManager, StateSchema, ThunkConfig } from './config/StateSchema';
 export type { AppDispatch, RootState } from './config/store';
-export type { StateSchema, ReduxStoreWithManager, ThunkConfig } from './config/StateSchema';
+export { createReduxStore } from './config/store';
+export { StoreProvider } from './ui/StoreProvider';

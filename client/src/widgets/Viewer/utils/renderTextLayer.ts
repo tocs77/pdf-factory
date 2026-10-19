@@ -3,10 +3,10 @@ import type { PDFPageProxy } from 'pdfjs-dist/types/src/display/api';
 
 // Define a proper type for text content items
 interface TextItem {
-  str?: string;
-  type?: string;
-  transform?: number[];
   fontName?: string;
+  str?: string;
+  transform?: number[];
+  type?: string;
   width?: number;
   [key: string]: unknown;
 }
@@ -199,7 +199,7 @@ export const renderTextLayer = async (textLayerRef: HTMLDivElement, page: PDFPag
               }
 
               // Additional adjustment for text containing spaces
-              if (item.str && item.str.includes(' ')) {
+              if (item.str?.includes(' ')) {
                 // Scale space adjustment based on font size
                 if (fontHeight > 60) {
                   textWidth *= 1.15; // 15% wider for very large fonts with spaces
@@ -397,7 +397,7 @@ export const renderTextLayer = async (textLayerRef: HTMLDivElement, page: PDFPag
                 }
 
                 // Additional adjustment for text containing spaces
-                if (item.str && item.str.includes(' ')) {
+                if (item.str?.includes(' ')) {
                   // Scale space adjustment based on font size
                   if (fontHeight > 60) {
                     textWidth *= 1.15; // 15% wider for very large fonts with spaces

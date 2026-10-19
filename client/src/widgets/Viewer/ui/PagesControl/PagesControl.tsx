@@ -1,17 +1,17 @@
-import { useState, KeyboardEvent, useEffect, useRef } from 'react';
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 
 import { ChevronLeftIcon, ChevronRightIcon } from '../Icons';
 
 import classes from './PagesControl.module.scss';
 
 interface PagesControlProps {
-  currentPage: number;
-  totalPages: number;
-  onPageChange?: (pageNumber: number) => void;
   compareMode: 'none' | 'diff' | 'sideBySide';
-  comparePage?: number | null;
-  totalComparePages?: number;
+  comparePage?: number;
+  currentPage: number;
   onComparePageChange?: (pageNumber: number) => void;
+  onPageChange?: (pageNumber: number) => void;
+  totalComparePages?: number;
+  totalPages: number;
 }
 
 const DEBOUNCE_TIME = 1000;
@@ -24,9 +24,6 @@ export const PagesControl = (props: PagesControlProps) => {
 
   const [comparePageInputValue, setComparePageInputValue] = useState<string>(comparePage ? comparePage.toString() : '');
   const comparePageDebounceTimerRef = useRef<NodeJS.Timeout | null>(null);
-
-  // `null` means the current page has no counterpart in the compare document
-  const comparePageLabel = comparePage === null ? '—' : (comparePage?.toString() ?? '');
 
   useEffect(() => {
     setPageInputValue(currentPage.toString());
@@ -70,20 +67,20 @@ export const PagesControl = (props: PagesControlProps) => {
   };
 
   useEffect(() => {
-    setComparePageInputValue(comparePageLabel);
-  }, [comparePageLabel]);
+    setComparePageInputValue(comparePage ? comparePage.toString() : '');
+  }, [comparePage]);
 
   const navigateToEnteredComparePage = () => {
     const pageNumber = Number.parseInt(comparePageInputValue, 10);
     if (pageNumber && pageNumber >= 1 && pageNumber <= totalComparePages && onComparePageChange) {
       onComparePageChange(pageNumber);
     } else {
-      setComparePageInputValue(comparePageLabel);
+      setComparePageInputValue(comparePage ? comparePage.toString() : '');
     }
   };
 
   useEffect(() => {
-    if (!onComparePageChange || comparePageInputValue === comparePageLabel) return;
+    if (!onComparePageChange || comparePageInputValue === (comparePage?.toString() ?? '')) return;
 
     if (comparePageDebounceTimerRef.current) clearTimeout(comparePageDebounceTimerRef.current);
     comparePageDebounceTimerRef.current = setTimeout(() => {
@@ -91,13 +88,13 @@ export const PagesControl = (props: PagesControlProps) => {
       if (pageNumber && pageNumber >= 1 && pageNumber <= totalComparePages && onComparePageChange) {
         onComparePageChange(pageNumber);
       } else {
-        setComparePageInputValue(comparePageLabel);
+        setComparePageInputValue(comparePage ? comparePage.toString() : '');
       }
     }, DEBOUNCE_TIME);
     return () => {
       if (comparePageDebounceTimerRef.current) clearTimeout(comparePageDebounceTimerRef.current);
     };
-  }, [comparePageInputValue, comparePageLabel, totalComparePages, onComparePageChange]);
+  }, [comparePageInputValue, comparePage, totalComparePages, onComparePageChange]);
 
   const handleComparePageInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value.replace(/[^0-9]/g, '');
@@ -125,23 +122,23 @@ export const PagesControl = (props: PagesControlProps) => {
 
   return (
     <div className={classes.pageControls}>
-      <button className={classes.pageButton} onClick={goToPreviousPage} disabled={currentPage <= 1} title='Предыдущая страница'>
+      <button className={classes.pageButton} disabled={currentPage <= 1} onClick={goToPreviousPage} title='Предыдущая страница'>
         <ChevronLeftIcon />
       </button>
       <div className={classes.pageInputContainer}>
         <div className={classes.pageCounter}>
           <input
-            type='text'
-            value={pageInputValue}
-            onChange={handlePageInputChange}
-            onKeyDown={handlePageInputKeyDown}
+            aria-label='Current main page'
+            className={classes.pageInput}
             onBlur={() => {
               if (mainPageDebounceTimerRef.current) clearTimeout(mainPageDebounceTimerRef.current);
               navigateToEnteredPage();
             }}
-            className={classes.pageInput}
+            onChange={handlePageInputChange}
+            onKeyDown={handlePageInputKeyDown}
             title='Введите номер основной страницы'
-            aria-label='Current main page'
+            type='text'
+            value={pageInputValue}
           />
           <span>/{totalPages}</span>
         </div>
@@ -151,18 +148,18 @@ export const PagesControl = (props: PagesControlProps) => {
             <span className={classes.pageSeparator}>vs</span>
             <div className={classes.pageCounter}>
               <input
-                type='text'
-                value={comparePageInputValue}
-                onChange={handleComparePageInputChange}
-                onKeyDown={handleComparePageInputKeyDown}
+                aria-label='Current comparison page'
+                className={classes.pageInput}
+                disabled={!onComparePageChange}
                 onBlur={() => {
                   if (comparePageDebounceTimerRef.current) clearTimeout(comparePageDebounceTimerRef.current);
                   navigateToEnteredComparePage();
                 }}
-                className={classes.pageInput}
+                onChange={handleComparePageInputChange}
+                onKeyDown={handleComparePageInputKeyDown}
                 title='Введите номер страницы для сравнения'
-                aria-label='Current comparison page'
-                disabled={!onComparePageChange}
+                type='text'
+                value={comparePageInputValue}
               />
               <span>/{totalComparePages > 0 ? totalComparePages : '?'}</span>
             </div>
@@ -171,8 +168,8 @@ export const PagesControl = (props: PagesControlProps) => {
       </div>
       <button
         className={classes.pageButton}
-        onClick={goToNextPage}
         disabled={currentPage >= totalPages}
+        onClick={goToNextPage}
         title='Следующая страница'>
         <ChevronRightIcon />
       </button>

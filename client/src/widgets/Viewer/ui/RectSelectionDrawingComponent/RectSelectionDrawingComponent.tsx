@@ -1,13 +1,16 @@
-import React, { useEffect, useRef, useState, useContext } from 'react';
+import type React from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+
 import { ViewerContext } from '../../model/context/viewerContext';
-import { normalizeCoordinatesToZeroRotation } from '../../utils/rotationUtils';
+import type { RectSelection } from '../../model/types/Drawings';
 import { captureDrawingImage } from '../../utils/captureDrawingImage';
-import { RectSelection } from '../../model/types/Drawings';
+import { normalizeCoordinatesToZeroRotation } from '../../utils/rotationUtils';
+
 import styles from './RectSelectionDrawingComponent.module.scss';
 
 interface RectSelectionDrawingComponentProps {
-  pageNumber: number;
   onDrawingCreated: (drawing: RectSelection) => void;
+  pageNumber: number;
   pdfCanvasRef?: React.RefObject<HTMLCanvasElement>; // Reference to the PDF canvas
 }
 
@@ -207,13 +210,13 @@ const RectSelectionDrawingComponent = (props: RectSelectionDrawingComponentProps
 
   return (
     <canvas
-      ref={canvasRef}
       className={styles.drawingCanvas}
+      data-testid='rect-selection-canvas'
       onMouseDown={startDrawing}
+      onMouseLeave={endDrawing} // End drawing if mouse leaves canvas
       onMouseMove={drawSelectionRectangle}
       onMouseUp={endDrawing}
-      onMouseLeave={endDrawing} // End drawing if mouse leaves canvas
-      data-testid='rect-selection-canvas'
+      ref={canvasRef}
     />
   );
 };

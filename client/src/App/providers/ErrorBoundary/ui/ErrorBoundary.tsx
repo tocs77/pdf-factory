@@ -1,4 +1,4 @@
-import React, { ErrorInfo, Suspense } from 'react';
+import React, { type ErrorInfo, Suspense } from 'react';
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;

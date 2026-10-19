@@ -1,19 +1,20 @@
-import React, { useContext, useState, useEffect } from 'react';
+import type React from 'react';
+import { useContext, useEffect, useState } from 'react';
 
 import { DraggableDialog } from '@/shared/UI/DraggableDialog';
 
-import { ViewerContext, getCalibrationForPage } from '../../model/context/viewerContext';
-import { Ruler, Rulers, Drawing } from '../../model/types/Drawings';
+import { getCalibrationForPage, ViewerContext } from '../../model/context/viewerContext';
+import type { Drawing, Ruler, Rulers } from '../../model/types/Drawings';
 import { isLightColor } from '../../utils/textToolUtils';
 
 import styles from './RulerCalibrationMenu.module.scss';
 
 interface RulerCalibrationMenuProps {
+  onClearRulers: () => void; // Callback to clear rulers in RulerDrawingLayer
+  onDrawingCreated: (drawing: Drawing) => void; // Callback to send Rulers drawing to DraftLayer
+  pageNumber: number;
   pixelValue: number; // The pixel distance of the selected/newest ruler
   rulers: Array<Ruler & { id: number }>; // All rulers being created
-  pageNumber: number;
-  onDrawingCreated: (drawing: Drawing) => void; // Callback to send Rulers drawing to DraftLayer
-  onClearRulers: () => void; // Callback to clear rulers in RulerDrawingLayer
 }
 
 export const RulerCalibrationMenu: React.FC<RulerCalibrationMenuProps> = ({
@@ -163,70 +164,70 @@ export const RulerCalibrationMenu: React.FC<RulerCalibrationMenuProps> = ({
   return (
     <div className={styles.wrapper}>
       <DraggableDialog
+        grabAreas={['left', 'right']}
         initialXPos={100}
         initialYPos={200}
-        showHeader={false}
-        grabAreas={['left', 'right']}
         onPositionChange={() => {}} // Position not stored in state for now
-        resizable={false}>
+        resizable={false}
+        showHeader={false}>
         <div className={styles.calibrationMenuContainer} data-dragscroll-ignore='true'>
           <div className={styles.calibrationRow}>
             <div className={styles.calibrationColumn}>
               <label className={styles.label}>Пиксели:</label>
               <input
+                className={`${styles.input} ${styles.readonly}`}
+                readOnly
                 type='text'
                 value={pixelValue > 0 ? Math.round(pixelValue) : ''}
-                readOnly
-                className={`${styles.input} ${styles.readonly}`}
               />
             </div>
             <div className={styles.calibrationColumn}>
               <label className={styles.label}>Значение:</label>
               <input
-                type='number'
-                step='0.1'
-                min='0.1'
-                value={realValue}
-                onChange={handleRealValueChange}
                 className={styles.input}
-                placeholder='Значение'
                 disabled={pixelValue <= 0}
+                min='0.1'
+                onChange={handleRealValueChange}
+                placeholder='Значение'
+                step='0.1'
+                type='number'
+                value={realValue}
               />
             </div>
             <div className={styles.calibrationColumn}>
               <label className={styles.label}>Единицы:</label>
               <input
+                className={styles.input}
+                disabled={pixelValue <= 0}
+                onChange={handleUnitsChange}
+                placeholder='см, мм, дюйм'
                 type='text'
                 value={units}
-                onChange={handleUnitsChange}
-                className={styles.input}
-                placeholder='см, мм, дюйм'
-                disabled={pixelValue <= 0}
               />
             </div>
             <div className={styles.actionButtons}>
               <button
                 className={styles.finishButton}
-                onClick={handleFinishClick}
                 disabled={rulers.length === 0}
-                title='Завершить создание линеек'
+                onClick={handleFinishClick}
                 style={{
                   backgroundColor: drawingColor,
                   color: isLightColor(drawingColor) ? '#333' : 'white',
-                }}>
+                }}
+                title='Завершить создание линеек'>
                 <svg
-                  xmlns='http://www.w3.org/2000/svg'
-                  width='16'
-                  height='16'
-                  viewBox='0 0 24 24'
                   fill='none'
+                  height='16'
                   stroke='currentColor'
-                  strokeWidth='3'
                   strokeLinecap='round'
-                  strokeLinejoin='round'>
+                  strokeLinejoin='round'
+                  strokeWidth='3'
+                  viewBox='0 0 24 24'
+                  width='16'
+                  xmlns='http://www.w3.org/2000/svg'>
                   <polyline points='20 6 9 17 4 12'></polyline>
                 </svg>
-                <span>Готово</span>
+                <span>{'Завершить'}</span>
               </button>
             </div>
           </div>

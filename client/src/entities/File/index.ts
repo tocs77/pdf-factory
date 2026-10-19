@@ -1,8 +1,8 @@
-export type { FileDto } from './model/File';
 export {
-  useGetFilesListQuery,
   useDeleteFileMutation,
-  useUploadFileMutation,
   useGetFileBlobUrlQuery,
+  useGetFilesListQuery,
   useMatchPagesMutation,
+  useUploadFileMutation,
 } from './api/fileApi';
+export type { FileDto } from './model/File';

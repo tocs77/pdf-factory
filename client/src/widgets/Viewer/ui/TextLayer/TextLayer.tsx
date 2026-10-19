@@ -1,23 +1,23 @@
-import { useEffect, useRef, useState, useContext } from 'react';
-
 import type { PDFPageProxy } from 'pdfjs-dist';
+import { useContext, useEffect, useRef, useState } from 'react';
+
+import { useRectangleTextSelection } from '../../hooks/useRectangleTextSelection';
+import { ViewerContext } from '../../model/context/viewerContext';
+import type { Drawing, TextCrossedOut, TextHighlight, TextUnderline } from '../../model/types/Drawings';
+import { renderTextLayer } from '../../utils/renderTextLayer';
+import { captureTextAnnotationImage, getHighlightRects, getLineSegments } from '../../utils/textToolUtils';
 
 import classes from './TextLayer.module.scss';
-import { Drawing, TextHighlight, TextUnderline, TextCrossedOut } from '../../model/types/Drawings';
-import { ViewerContext } from '../../model/context/viewerContext';
-import { renderTextLayer } from '../../utils/renderTextLayer';
-import { getLineSegments, getHighlightRects, captureTextAnnotationImage } from '../../utils/textToolUtils';
-import { useRectangleTextSelection } from '../../hooks/useRectangleTextSelection';
 
 interface TextLayerProps {
-  page: PDFPageProxy;
-  viewport: any;
-  scale: number;
-  rotation: number;
-  pageNumber: number;
-  onDrawingCreated: (drawing: Drawing) => void;
-  pdfCanvasRef?: React.RefObject<HTMLCanvasElement>;
   mobile?: boolean;
+  onDrawingCreated: (drawing: Drawing) => void;
+  page: PDFPageProxy;
+  pageNumber: number;
+  pdfCanvasRef?: React.RefObject<HTMLCanvasElement>;
+  rotation: number;
+  scale: number;
+  viewport: any;
 }
 
 export const TextLayer = (props: TextLayerProps) => {
@@ -355,19 +355,19 @@ export const TextLayer = (props: TextLayerProps) => {
 
   return (
     <>
-      <div className={classes.textLayer} ref={textLayerRef} data-page-number={pageNumber}></div>
+      <div className={classes.textLayer} data-page-number={pageNumber} ref={textLayerRef}></div>
       {mobile && (
         <canvas
-          ref={selectionCanvasRef}
           className={classes.selectionCanvas}
           onMouseDown={handleMouseDown}
+          onMouseLeave={handleMouseUp}
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUp}
-          onMouseLeave={handleMouseUp}
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
           onTouchCancel={handleTouchEnd}
+          onTouchEnd={handleTouchEnd}
+          onTouchMove={handleTouchMove}
+          onTouchStart={handleTouchStart}
+          ref={selectionCanvasRef}
         />
       )}
     </>

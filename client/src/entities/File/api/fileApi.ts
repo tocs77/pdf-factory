@@ -1,7 +1,9 @@
-import { rtkApi } from '@/shared/api/rtkApi/rtkApi';
-import { FileDto } from '../model/File';
+import { compareController, type PageMatchResult } from '@/shared/api/controllers/compareController';
 import { fileController } from '@/shared/api/controllers/fileController';
-import { compareController, PageMatchResult } from '@/shared/api/controllers/compareController';
+import { rtkApi } from '@/shared/api/rtkApi/rtkApi';
+
+import type { FileDto } from '../model/File';
+
 const fileApi = rtkApi.enhanceEndpoints({ addTagTypes: ['files', 'file'] }).injectEndpoints({
   endpoints: (build) => ({
     getFilesList: build.query<FileDto[], void>({

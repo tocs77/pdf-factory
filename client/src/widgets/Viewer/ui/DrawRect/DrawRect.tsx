@@ -1,15 +1,18 @@
-import React, { useEffect, useRef, useState, useContext } from 'react';
+import type React from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+
 import { ViewerContext } from '../../model/context/viewerContext';
-import { normalizeCoordinatesToZeroRotation } from '../../utils/rotationUtils';
+import type { Drawing } from '../../model/types/Drawings';
 import { captureDrawingImage } from '../../utils/captureDrawingImage';
-import { Drawing } from '../../model/types/Drawings';
+import { normalizeCoordinatesToZeroRotation } from '../../utils/rotationUtils';
+
 import styles from './DrawRect.module.scss';
 
 interface DrawRectProps {
-  pageNumber: number;
-  onDrawingCreated: (drawing: Drawing) => void;
-  pdfCanvasRef?: React.RefObject<HTMLCanvasElement>; // Reference to the PDF canvas
   draftMode?: boolean;
+  onDrawingCreated: (drawing: Drawing) => void;
+  pageNumber: number;
+  pdfCanvasRef?: React.RefObject<HTMLCanvasElement>; // Reference to the PDF canvas
 }
 
 /**
@@ -176,7 +179,7 @@ const DrawRect: React.FC<DrawRectProps> = ({ pageNumber, onDrawingCreated, pdfCa
     };
 
     // Capture the image with the rectangle drawn on it only if not in draft mode
-    let image;
+    let image: string | undefined;
     if (!draftMode) {
       image = captureDrawingImage(pdfCanvasRef?.current || null, canvas, boundingBox);
     }
@@ -242,13 +245,13 @@ const DrawRect: React.FC<DrawRectProps> = ({ pageNumber, onDrawingCreated, pdfCa
 
   return (
     <canvas
-      ref={canvasRef}
       className={styles.drawingCanvas}
+      data-testid='rect-drawing-canvas'
       onMouseDown={startDrawing}
+      onMouseLeave={endDrawing}
       onMouseMove={drawRectangle}
       onMouseUp={endDrawing}
-      onMouseLeave={endDrawing}
-      data-testid='rect-drawing-canvas'
+      ref={canvasRef}
     />
   );
 };

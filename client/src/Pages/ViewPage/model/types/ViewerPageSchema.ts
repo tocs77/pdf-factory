@@ -1,4 +1,4 @@
-import { Drawing } from '@/widgets/Viewer';
+import type { Drawing } from '@/widgets/Viewer';
 
 export const VIEWER_PAGE_SLICE_NAME = 'viewerPage' as const;
 

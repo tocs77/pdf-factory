@@ -1,8 +1,8 @@
 interface CalcColumnSizesProps {
-  totalWidth: number;
   columns: Record<string, number>;
   constCols?: string[];
   minColWidth?: number;
+  totalWidth: number;
 }
 
 export const calcColumnSizes = (props: CalcColumnSizesProps) => {

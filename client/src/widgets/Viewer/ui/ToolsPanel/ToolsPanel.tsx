@@ -1,5 +1,7 @@
 import { useContext } from 'react';
 
+import { ViewerContext } from '../../model/context/viewerContext';
+import type { DrawingMode } from '../../model/types/viewerSchema';
 import {
   DrawAreaIcon,
   ExtensionLineIcon,
@@ -9,15 +11,12 @@ import {
   PinSelectionIcon,
   RectangleIcon,
   RectSelectionIcon,
-  RulerIcon,
+  // RulerIcon,
   TextAreaIcon,
   TextHighlightIcon,
   TextStrikethroughIcon,
   TextUnderlineIcon,
 } from '../Icons';
-
-import { ViewerContext } from '../../model/context/viewerContext';
-import { DrawingMode } from '../../model/types/viewerSchema';
 
 import classes from './ToolsPanel.module.scss';
 
@@ -102,12 +101,12 @@ export const ToolsPanel = ({ mobile }: ToolsPanelProps) => {
           title: (active) => (active ? 'Отключить инструмент линия' : 'Включить инструмент линия'),
           show: !mobile,
         },
-        {
-          key: 'ruler',
-          mode: 'ruler',
-          icon: <RulerIcon />,
-          title: (active) => (active ? 'Отключить инструмент линейка' : 'Включить инструмент линейка'),
-        },
+        // {
+        //   key: 'ruler',
+        //   mode: 'ruler',
+        //   icon: <RulerIcon />,
+        //   title: (active) => (active ? 'Отключить инструмент линейка' : 'Включить инструмент линейка'),
+        // },
         {
           key: 'textArea',
           mode: 'textArea',
@@ -185,8 +184,8 @@ export const ToolsPanel = ({ mobile }: ToolsPanelProps) => {
 
     return (
       <button
-        key={button.key}
         className={`${classes.toolButton} ${isActive ? classes.active : ''}`}
+        key={button.key}
         onClick={onClick}
         title={button.title(isActive)}>
         {button.icon}
@@ -197,7 +196,7 @@ export const ToolsPanel = ({ mobile }: ToolsPanelProps) => {
   return (
     <>
       {toolGroups.map((group, groupIndex) => (
-        <div key={group.key} className={classes.toolGroupWrapper}>
+        <div className={classes.toolGroupWrapper} key={group.key}>
           {groupIndex > 0 && <div className={classes.separator}></div>}
           <div className={classes.toolGroup}>{group.buttons.filter((button) => button.show !== false).map(renderButton)}</div>
         </div>

@@ -1,17 +1,19 @@
-import React from 'react';
-import { DrawingStyle } from '../../model/types/Drawings';
+import type React from 'react';
+
+import type { DrawingStyle } from '../../model/types/Drawings';
+
 import classes from './FreeHandLayer.module.scss';
 
 interface MouseDrawingLayerProps {
   canvasRef: React.RefObject<HTMLCanvasElement>;
-  isDrawing: boolean;
   currentStyle: DrawingStyle;
   drawingMode: string;
-  onStartDrawing: (coordinates: { x: number; y: number }) => void;
-  onDraw: (coordinates: { x: number; y: number }) => void;
-  onEndDrawing: () => void;
   getRawCoordinates: (clientX: number, clientY: number) => { x: number; y: number };
   initializeCanvas: () => CanvasRenderingContext2D | null;
+  isDrawing: boolean;
+  onDraw: (coordinates: { x: number; y: number }) => void;
+  onEndDrawing: () => void;
+  onStartDrawing: (coordinates: { x: number; y: number }) => void;
 }
 
 export const MouseDrawingLayer = (props: MouseDrawingLayerProps) => {
@@ -90,14 +92,14 @@ export const MouseDrawingLayer = (props: MouseDrawingLayerProps) => {
 
   return (
     <canvas
-      ref={canvasRef}
       className={classes.drawingCanvas}
+      data-testid='freehand-drawing-canvas-mouse'
       onMouseDown={startDrawing}
+      onMouseEnter={handleMouseEnter}
+      onMouseLeave={endDrawing}
       onMouseMove={draw}
       onMouseUp={endDrawing}
-      onMouseLeave={endDrawing}
-      onMouseEnter={handleMouseEnter}
-      data-testid='freehand-drawing-canvas-mouse'
+      ref={canvasRef}
     />
   );
 };

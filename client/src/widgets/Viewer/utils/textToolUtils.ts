@@ -1,7 +1,9 @@
-import { TextHighlight, TextCrossedOut, TextUnderline } from '../model/types/Drawings';
-import { renderTextHighlight, renderTextUnderline, renderTextCrossedOut } from './renderers';
+import type { RefObject } from 'react';
+
+import type { TextCrossedOut, TextHighlight, TextUnderline } from '../model/types/Drawings';
+import { renderTextCrossedOut, renderTextHighlight, renderTextUnderline } from './renderers';
 import { normalizeCoordinatesToZeroRotation, transformCoordinates } from './rotationUtils';
-import { RefObject } from 'react';
+
 export { renderTextLayer } from './renderTextLayer';
 
 /**
@@ -9,7 +11,7 @@ export { renderTextLayer } from './renderTextLayer';
  */
 export const isLightColor = (color: string): boolean => {
   // Convert hex to RGB
-  let r, g, b;
+  let r: number, g: number, b: number;
   if (color.startsWith('#')) {
     r = Number.parseInt(color.slice(1, 3), 16);
     g = Number.parseInt(color.slice(3, 5), 16);
@@ -160,7 +162,7 @@ export const groupElementsByPosition = (selectedElements: HTMLElement[], isVerti
     const rect = element.getBoundingClientRect();
 
     // Different grouping based on rotation
-    let currentPosition;
+    let currentPosition: number;
     if (isVerticalText) {
       // For vertical text, group by x-coordinate
       currentPosition = rect.left;

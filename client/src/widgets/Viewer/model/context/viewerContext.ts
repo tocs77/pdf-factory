@@ -1,10 +1,11 @@
-import { createContext, Dispatch } from 'react';
-import { Action, CalibrationSettings, DrawingMode, RotationAngle, ViewerSchema } from '../types/viewerSchema';
+import { createContext, type Dispatch } from 'react';
+
+import type { Action, CalibrationSettings, DrawingMode, RotationAngle, ViewerSchema } from '../types/viewerSchema';
 
 // Define the context type including state and dispatch
 interface ViewerContextType {
-  state: ViewerSchema;
   dispatch: Dispatch<Action>;
+  state: ViewerSchema;
 }
 
 const MAX_ZOOM = 5;

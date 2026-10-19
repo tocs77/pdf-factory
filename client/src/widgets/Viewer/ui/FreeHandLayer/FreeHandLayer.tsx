@@ -1,19 +1,20 @@
-import React, { useEffect, useRef, useState, useContext, useCallback } from 'react';
+import type React from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 
 import { ViewerContext } from '../../model/context/viewerContext';
-import { normalizeCoordinatesToZeroRotation } from '../../utils/rotationUtils';
+import type { Drawing, DrawingStyle } from '../../model/types/Drawings';
 import { captureDrawingImage } from '../../utils/captureDrawingImage';
-import { Drawing, DrawingStyle } from '../../model/types/Drawings';
+import { normalizeCoordinatesToZeroRotation } from '../../utils/rotationUtils';
 import { MouseDrawingLayer } from './MouseDrawingLayer';
 import { TouchDrawingLayer } from './TouchDrawingLayer';
 
 import classes from './FreeHandLayer.module.scss';
 
 interface FreeHandLayerProps {
-  pageNumber: number;
-  onDrawingCreated: (drawing: Drawing) => void;
-  pdfCanvasRef?: React.RefObject<HTMLCanvasElement>; // Reference to the PDF canvas
   draftMode?: boolean;
+  onDrawingCreated: (drawing: Drawing) => void;
+  pageNumber: number;
+  pdfCanvasRef?: React.RefObject<HTMLCanvasElement>; // Reference to the PDF canvas
 }
 
 export const FreeHandLayer = (props: FreeHandLayerProps) => {
@@ -252,7 +253,7 @@ export const FreeHandLayer = (props: FreeHandLayerProps) => {
     maxY = Math.min(canvas.height, maxY + padding);
 
     // Capture drawing as image only if not in draft mode
-    let image;
+    let image: string | undefined;
     if (!draftMode) {
       const boundingBox = {
         left: minX,
@@ -364,26 +365,26 @@ export const FreeHandLayer = (props: FreeHandLayerProps) => {
       {state.isMobile ? (
         <TouchDrawingLayer
           canvasRef={canvasRef}
-          isDrawing={isDrawing}
           currentStyle={currentStyle}
           drawingMode={drawingMode}
-          onStartDrawing={handleStartDrawing}
-          onDraw={handleDraw}
-          onEndDrawing={handleEndDrawing}
           getRawCoordinates={getRawCoordinates}
           initializeCanvas={initializeCanvas}
+          isDrawing={isDrawing}
+          onDraw={handleDraw}
+          onEndDrawing={handleEndDrawing}
+          onStartDrawing={handleStartDrawing}
         />
       ) : (
         <MouseDrawingLayer
           canvasRef={canvasRef}
-          isDrawing={isDrawing}
           currentStyle={currentStyle}
           drawingMode={drawingMode}
-          onStartDrawing={handleStartDrawing}
-          onDraw={handleDraw}
-          onEndDrawing={handleEndDrawing}
           getRawCoordinates={getRawCoordinates}
           initializeCanvas={initializeCanvas}
+          isDrawing={isDrawing}
+          onDraw={handleDraw}
+          onEndDrawing={handleEndDrawing}
+          onStartDrawing={handleStartDrawing}
         />
       )}
       {!draftMode && (

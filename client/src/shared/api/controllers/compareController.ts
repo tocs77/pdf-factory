@@ -1,4 +1,4 @@
-import { instance, Response, parseErrorMessage } from '../axios';
+import { instance, parseErrorMessage, type Response } from '../axios';
 
 export type PageMatchStatus = 'matched' | 'removed' | 'added';
 

@@ -15,7 +15,7 @@ export const resizeImageToFit = async (
         const targetRatio = targetWidth / targetHeight;
 
         // Determine dimensions that maintain aspect ratio
-        let finalWidth, finalHeight;
+        let finalWidth: number, finalHeight: number;
 
         if (imageRatio > targetRatio) {
           // Image is wider than target area proportionally

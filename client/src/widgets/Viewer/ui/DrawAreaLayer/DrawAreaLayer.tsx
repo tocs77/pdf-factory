@@ -1,13 +1,16 @@
-import React, { useCallback, useEffect, useRef, useState, useContext } from 'react';
+import type React from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+
 import { ViewerContext } from '../../model/context/viewerContext';
-import { normalizeCoordinatesToZeroRotation } from '../../utils/rotationUtils';
+import type { Drawing } from '../../model/types/Drawings';
 import { captureDrawingImage } from '../../utils/captureDrawingImage';
-import { Drawing } from '../../model/types/Drawings';
+import { normalizeCoordinatesToZeroRotation } from '../../utils/rotationUtils';
+
 import styles from './DrawAreaLayer.module.scss';
 
 interface DrawAreaLayerProps {
-  pageNumber: number;
   onDrawingCreated: (drawing: Drawing) => void;
+  pageNumber: number;
   pdfCanvasRef?: React.RefObject<HTMLCanvasElement>; // Reference to the PDF canvas
 }
 
@@ -438,13 +441,13 @@ export const DrawAreaLayer = (props: DrawAreaLayerProps) => {
 
   return (
     <canvas
-      ref={canvasRef}
       className={styles.drawAreaCanvas}
+      data-testid='draw-area-canvas'
       onMouseDown={startDrawing}
+      onMouseLeave={endDrawing}
       onMouseMove={draw}
       onMouseUp={endDrawing}
-      onMouseLeave={endDrawing}
-      data-testid='draw-area-canvas'
+      ref={canvasRef}
     />
   );
 };

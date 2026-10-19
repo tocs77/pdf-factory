@@ -1,5 +1,6 @@
-import { Action, Reducer, ReducersMapObject, combineReducers } from '@reduxjs/toolkit';
-import { MountedReducers, ReducerManager, StateSchema, StateSchemaKey } from './StateSchema';
+import { type Action, combineReducers, type Reducer, type ReducersMapObject } from '@reduxjs/toolkit';
+
+import type { MountedReducers, ReducerManager, StateSchema, StateSchemaKey } from './StateSchema';
 
 export function createReducerManager(initialReducers: ReducersMapObject<StateSchema>): ReducerManager {
   const reducers = { ...initialReducers };

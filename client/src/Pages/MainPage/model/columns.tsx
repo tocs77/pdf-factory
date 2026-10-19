@@ -1,9 +1,9 @@
-import { ColumnDef } from '@tanstack/react-table';
+import type { ColumnDef } from '@tanstack/react-table';
+import { FaDownload, FaTrash } from 'react-icons/fa';
 
-import { FileDto } from '@/entities/File';
+import type { FileDto } from '@/entities/File';
 import { makeFileSizeString } from '@/shared/utils';
 
-import { FaDownload, FaTrash } from 'react-icons/fa';
 import classes from '../ui/MainPage.module.scss';
 
 export const makeColumns = (deleteFile: (id: string) => void, downloadFile: (id: string) => void): ColumnDef<FileDto>[] => [

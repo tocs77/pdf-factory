@@ -1,4 +1,4 @@
-import { ExtensionLine } from '../model/types/Drawings';
+import type { ExtensionLine } from '../model/types/Drawings';
 
 // Constants from extensionLineRenderer.ts
 const DEFAULT_ARROW_TAIL_LENGTH_FACTOR = 5;

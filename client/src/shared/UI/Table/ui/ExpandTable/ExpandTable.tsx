@@ -1,31 +1,33 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  useReactTable,
-  getSortedRowModel,
-  getCoreRowModel,
+  type ColumnDef,
   flexRender,
-  InitialTableState,
-  ColumnDef,
-  Table,
+  getCoreRowModel,
   getExpandedRowModel,
+  getSortedRowModel,
+  type InitialTableState,
+  type Table,
+  useReactTable,
 } from '@tanstack/react-table';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { classNames } from '@/shared/utils';
 
 import { calcColumnSizes } from '../../lib/calcColumnSizes';
+
 import classes from '../Table/Table.module.scss';
+
 interface TableProps<T> {
+  columnResizeHandler?: (id: string, width: number) => void;
   columns: ColumnDef<T>[];
+  constColumns?: (keyof T)[];
   data: T[];
   defaultSorted?: { id: string; desc: boolean };
-  columnResizeHandler?: (id: string, width: number) => void;
-  rowContextHandler?: (e: React.MouseEvent, id: string) => void;
-  rowClickHandler?: (e: React.MouseEvent, id: string) => void;
   getRowId?: (originalRow: T) => string;
 
   initialState: InitialTableState;
   mobile?: boolean;
-  constColumns?: (keyof T)[];
+  rowClickHandler?: (e: React.MouseEvent, id: string) => void;
+  rowContextHandler?: (e: React.MouseEvent, id: string) => void;
   textAlign?: 'left' | 'right' | 'center';
 }
 
@@ -106,51 +108,51 @@ export const ExpandTable = <T extends { children?: T[] }>(props: TableProps<T>) 
 
   return (
     <table
-      ref={onRefChange}
       className={classNames(classes.table, { [classes.mobile]: mobile })}
-      style={{ ...columnSizeVars }}
-      data-signature='table-wrapper'>
+      data-signature='table-wrapper'
+      ref={onRefChange}
+      style={{ ...columnSizeVars }}>
       <thead className={classes.tableHeader}>
         {getHeaderGroups().map((headerGroup) => (
           <tr key={headerGroup.id}>
             {headerGroup.headers.map((header) => {
               return (
                 <th
-                  style={{
-                    width: `calc(var(--header-${header?.id}-size) * 1px)`,
-                  }}
                   className={classNames(classes.tableColumn, { [classes.sortable]: header.column.getCanSort() })}
                   key={header.id}
-                  onClick={header.column.getToggleSortingHandler()}>
+                  onClick={header.column.getToggleSortingHandler()}
+                  style={{
+                    width: `calc(var(--header-${header?.id}-size) * 1px)`,
+                  }}>
                   <div className={classes.headerCellContent}>
                     <span>{flexRender(header.column.columnDef.header, header.getContext())}</span>
                     <span>
                       {{
                         asc: (
                           <svg
-                            xmlns='http://www.w3.org/2000/svg'
-                            width='16'
-                            height='16'
-                            viewBox='0 0 24 24'
                             fill='none'
+                            height='16'
                             stroke='currentColor'
-                            stroke-width='2'
                             stroke-linecap='round'
-                            stroke-linejoin='round'>
+                            stroke-linejoin='round'
+                            stroke-width='2'
+                            viewBox='0 0 24 24'
+                            width='16'
+                            xmlns='http://www.w3.org/2000/svg'>
                             <path d='M18 15L12 9L6 15' />
                           </svg>
                         ),
                         desc: (
                           <svg
-                            xmlns='http://www.w3.org/2000/svg'
-                            width='16'
-                            height='16'
-                            viewBox='0 0 24 24'
                             fill='none'
+                            height='16'
                             stroke='currentColor'
-                            stroke-width='2'
                             stroke-linecap='round'
-                            stroke-linejoin='round'>
+                            stroke-linejoin='round'
+                            stroke-width='2'
+                            viewBox='0 0 24 24'
+                            width='16'
+                            xmlns='http://www.w3.org/2000/svg'>
                             <path d='M6 9L12 15L18 9' />
                           </svg>
                         ),
@@ -176,16 +178,16 @@ export const ExpandTable = <T extends { children?: T[] }>(props: TableProps<T>) 
       {table.getState().columnSizingInfo.isResizingColumn ? (
         <MemoizedTableBody table={table} textAlign={textAlign} />
       ) : (
-        <TableBody table={table} rowContextHandler={rowContextHandler} rowClickHandler={rowClickHandler} textAlign={textAlign} />
+        <TableBody rowClickHandler={rowClickHandler} rowContextHandler={rowContextHandler} table={table} textAlign={textAlign} />
       )}
     </table>
   );
 };
 
 interface TableBodyProps<T> {
-  table: Table<T>;
-  rowContextHandler?: (e: React.MouseEvent, id: string) => void;
   rowClickHandler?: (e: React.MouseEvent, id: string) => void;
+  rowContextHandler?: (e: React.MouseEvent, id: string) => void;
+  table: Table<T>;
   textAlign: 'left' | 'right' | 'center';
 }
 
@@ -206,10 +208,10 @@ export const TableBody = <T,>(props: TableBodyProps<T>) => {
       {table.getRowModel().rows.map((row) => {
         return (
           <tr
-            key={row.id}
             className={classes.table_row}
-            onContextMenu={(e) => contextHandler(e, row.id)}
-            onClick={(e) => clickHandler(e, row.id)}>
+            key={row.id}
+            onClick={(e) => clickHandler(e, row.id)}
+            onContextMenu={(e) => contextHandler(e, row.id)}>
             {row.getVisibleCells().map((cell) => {
               return (
                 <td
@@ -220,8 +222,7 @@ export const TableBody = <T,>(props: TableBodyProps<T>) => {
                     width: `calc(var(--col-${cell.column.id}-size) * 1px)`,
                     textAlign: textAlign,
                     fontWeight: row.depth === 0 ? 'bold' : 'normal',
-                  }}
-                >
+                  }}>
                   <span className={classes.tableCellContent}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</span>
                 </td>
               );

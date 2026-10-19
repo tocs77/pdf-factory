@@ -1,5 +1,5 @@
-import type { Meta, StoryObj } from '@storybook/react';
 import { action } from '@storybook/addon-actions';
+import type { Meta, StoryObj } from '@storybook/react';
 
 import { DraggableDialog } from './DraggabelDialog';
 
@@ -95,7 +95,7 @@ export const LargeDialog: Story = {
           <div>
             <h4>Left Column</h4>
             <p>Content in the left column with some text that wraps.</p>
-            <input type='text' placeholder='Input field' style={{ width: '100%', padding: '8px' }} />
+            <input placeholder='Input field' style={{ width: '100%', padding: '8px' }} type='text' />
           </div>
           <div>
             <h4>Right Column</h4>
@@ -127,10 +127,10 @@ export const FormDialog: Story = {
             Name:
           </label>
           <input
-            type='text'
             id='name'
             placeholder='Enter your name'
             style={{ width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px' }}
+            type='text'
           />
         </div>
 
@@ -139,10 +139,10 @@ export const FormDialog: Story = {
             Email:
           </label>
           <input
-            type='email'
             id='email'
             placeholder='Enter your email'
             style={{ width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px' }}
+            type='email'
           />
         </div>
 
@@ -166,7 +166,6 @@ export const FormDialog: Story = {
 
         <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
           <button
-            type='button'
             onClick={() => action('form-cancelled')()}
             style={{
               padding: '8px 16px',
@@ -174,11 +173,11 @@ export const FormDialog: Story = {
               borderRadius: '4px',
               background: 'white',
               cursor: 'pointer',
-            }}>
+            }}
+            type='button'>
             Cancel
           </button>
           <button
-            type='submit'
             style={{
               padding: '8px 16px',
               border: 'none',
@@ -186,7 +185,8 @@ export const FormDialog: Story = {
               background: '#007bff',
               color: 'white',
               cursor: 'pointer',
-            }}>
+            }}
+            type='submit'>
             Submit
           </button>
         </div>
@@ -413,6 +413,14 @@ export const FloatingToolbar: Story = {
         {['✏️', '🎨', '📐', '🔍', '💾'].map((icon) => (
           <button
             key={icon}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.background = 'rgba(255,255,255,0.3)';
+              e.currentTarget.style.transform = 'scale(1.1)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.background = 'rgba(255,255,255,0.2)';
+              e.currentTarget.style.transform = 'scale(1)';
+            }}
             style={{
               background: 'rgba(255,255,255,0.2)',
               border: 'none',
@@ -422,14 +430,6 @@ export const FloatingToolbar: Story = {
               fontSize: '20px',
               cursor: 'pointer',
               transition: 'all 0.2s',
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = 'rgba(255,255,255,0.3)';
-              e.currentTarget.style.transform = 'scale(1.1)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = 'rgba(255,255,255,0.2)';
-              e.currentTarget.style.transform = 'scale(1)';
             }}>
             {icon}
           </button>

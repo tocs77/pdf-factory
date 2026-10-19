@@ -1,7 +1,7 @@
+import type { InitialTableState } from '@tanstack/react-table';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { InitialTableState } from '@tanstack/react-table';
 
-import { TableElement, TableProps } from '../Table/Table';
+import { TableElement, type TableProps } from '../Table/Table';
 
 import classes from '../Table/Table.module.scss';
 
@@ -10,29 +10,29 @@ type OmittedProps = 'selectedRows' | 'rowClickHandler' | 'initialState';
 
 // SelectableTable specific props
 export interface SelectableTableProps<T> extends Omit<TableProps<T>, OmittedProps> {
-  // Make initialState optional (it's required in TableProps)
-  initialState?: InitialTableState;
-  // Callback when selection changes
-  onSelectionChange?: (selectedRows: Record<string, boolean>) => void;
-  // Initial selection
-  initialSelection?: Record<string, boolean>;
-  // Allow multiple selection
-  multiSelect?: boolean;
+  // Class name for table wrapper
+  className?: string;
   // Enable drag selection
   enableDragSelect?: boolean;
   // Enable row drag and drop
   enableRowDnd?: boolean;
+  // Initial selection
+  initialSelection?: Record<string, boolean>;
+  // Make initialState optional (it's required in TableProps)
+  initialState?: InitialTableState;
+  // Allow multiple selection
+  multiSelect?: boolean;
   // Callback when row is dropped to a new position
   onRowDrop?: (rowId: string, targetId: string) => void;
-  // Class name for table wrapper
-  className?: string;
+  // Callback when selection changes
+  onSelectionChange?: (selectedRows: Record<string, boolean>) => void;
 }
 
 export interface SelectableTableRef {
-  getSelectedRows: () => Record<string, boolean>;
-  setSelectedRows: (selection: Record<string, boolean>) => void;
   clearSelection: () => void;
+  getSelectedRows: () => Record<string, boolean>;
   getSelectedRowsIds: () => string[];
+  setSelectedRows: (selection: Record<string, boolean>) => void;
 }
 
 export const SelectableTable = forwardRef<SelectableTableRef, SelectableTableProps<any>>((props, ref) => {
@@ -487,19 +487,19 @@ export const SelectableTable = forwardRef<SelectableTableRef, SelectableTablePro
 
   return (
     <div
-      ref={tableRef}
       className={className}
       onMouseUp={isDragging ? handleMouseUp : isDraggingRow ? handleRowDragEnd : undefined}
+      ref={tableRef}
       style={{ userSelect: 'none', overflowY: 'hidden', height: '100%' }}>
       <TableElement
         data={data}
         getRowId={getRowId}
         initialState={initialState || {}}
-        selectedRows={selectedRows}
         rowClickHandler={rowClickHandler}
+        selectedRows={selectedRows}
         {...restProps}
       />
-      <div ref={dragGhostRef} className={classes.dragGhost} />
+      <div className={classes.dragGhost} ref={dragGhostRef} />
     </div>
   );
 });

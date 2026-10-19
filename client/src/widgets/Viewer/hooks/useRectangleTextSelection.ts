@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback, RefObject } from 'react';
+import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 
 interface Point {
   x: number;
@@ -6,10 +6,10 @@ interface Point {
 }
 
 interface Rectangle {
+  height: number;
   left: number;
   top: number;
   width: number;
-  height: number;
 }
 
 /**
@@ -81,13 +81,13 @@ const getElementsInRectangle = (container: HTMLElement, rect: Rectangle): HTMLEl
 };
 
 interface UseRectangleTextSelectionProps {
-  mobile: boolean;
-  textLayerRef: RefObject<HTMLDivElement | null>;
   drawingColor: string;
-  viewport: any;
   drawingMode: string;
-  onSelectionComplete: () => void;
+  mobile: boolean;
   onHasSelectionChange: (hasSelection: boolean) => void;
+  onSelectionComplete: () => void;
+  textLayerRef: RefObject<HTMLDivElement | null>;
+  viewport: any;
 }
 
 export const useRectangleTextSelection = ({

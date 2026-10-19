@@ -1,10 +1,11 @@
-import { configureStore, Reducer, ReducersMapObject } from '@reduxjs/toolkit';
+import { configureStore, type Reducer, type ReducersMapObject } from '@reduxjs/toolkit';
+
+import { VIEWER_PAGE_SLICE_NAME } from '@/Pages/ViewPage';
+import { viewerPageReducer } from '@/Pages/ViewPage/model/slice/viewerPageSlice';
 import { rtkApi } from '@/shared/api';
 
 import { createReducerManager } from './reducerManager';
-import { StateSchema, ThunkExtraArg } from './StateSchema';
-import { viewerPageReducer } from '@/Pages/ViewPage/model/slice/viewerPageSlice';
-import { VIEWER_PAGE_SLICE_NAME } from '@/Pages/ViewPage';
+import type { StateSchema, ThunkExtraArg } from './StateSchema';
 
 export const createReduxStore = (intialState?: StateSchema, asyncReducers?: ReducersMapObject<StateSchema>) => {
   const rootReducers: ReducersMapObject<StateSchema> = {
@@ -31,7 +32,7 @@ export const createReduxStore = (intialState?: StateSchema, asyncReducers?: Redu
       }).concat(rtkApi.middleware),
   });
   // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-  // @ts-ignore
+  // @ts-expect-error
   store.reducerManager = reducerManager;
 
   return store;

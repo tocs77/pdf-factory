@@ -1,4 +1,4 @@
-import { DrawArea, RectSelection } from '../../model/types/Drawings';
+import type { DrawArea, RectSelection } from '../../model/types/Drawings';
 import { transformCoordinates } from '../rotationUtils';
 
 /**
@@ -38,7 +38,7 @@ export const renderDrawArea = (
   const strokeColor = drawing.style.strokeColor;
 
   // Convert hex color to rgba if it's a hex color
-  let fillColor;
+  let fillColor: string;
   if (strokeColor.startsWith('#')) {
     // Parse the hex color to get RGB values
     const r = Number.parseInt(strokeColor.slice(1, 3), 16);

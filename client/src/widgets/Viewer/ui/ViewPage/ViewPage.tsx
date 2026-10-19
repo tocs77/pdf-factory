@@ -1,33 +1,33 @@
-import { useEffect, useRef, useState, useContext, useCallback } from 'react';
 import type { PDFPageProxy, RenderTask } from 'pdfjs-dist';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 
-import { classNames } from '../../utils/classNames';
-import { getMaxCanvasSize, getOptimalPixelRatio } from '../../utils/canvasUtils';
 import { ViewerContext } from '../../model/context/viewerContext';
-import { Drawing } from '../../model/types/Drawings';
+import type { Drawing } from '../../model/types/Drawings';
+import { getMaxCanvasSize, getOptimalPixelRatio } from '../../utils/canvasUtils';
+import { classNames } from '../../utils/classNames';
 import { normalizeCoordinatesToZeroRotation } from '../../utils/rotationUtils';
 import CompleteDrawings from '../CompleteDrawings/CompleteDrawings';
 import { DraftLayer } from '../DraftLayer/DraftLayer';
 import { DrawAreaLayer } from '../DrawAreaLayer/DrawAreaLayer';
-import { TextLayer } from '../TextLayer/TextLayer';
-import RectSelectionDrawingComponent from '../RectSelectionDrawingComponent/RectSelectionDrawingComponent';
 import PinSelectionDrawingComponent from '../PinSelectionDrawingComponent/PinSelectionDrawingComponent';
+import RectSelectionDrawingComponent from '../RectSelectionDrawingComponent/RectSelectionDrawingComponent';
+import { TextLayer } from '../TextLayer/TextLayer';
 import { ZoomAreaLayer } from '../ZoomAreaLayer/ZoomAreaLayer';
 
 import classes from './ViewPage.module.scss';
 
 // Page component for rendering a single PDF page
 interface ViewPageProps {
-  onBecameVisible?: (pageNumber: number) => void;
-  page: PDFPageProxy;
-  pageNumber: number;
-  id: string;
   className?: string;
   drawings: Drawing[];
-  onDrawingCreated: (drawing: Omit<Drawing, 'id'>) => void;
-  onDrawingClicked?: (id: string) => void;
-  selectedPage: number; // current selected page from parent
+  id: string;
   mobile: boolean;
+  onBecameVisible?: (pageNumber: number) => void;
+  onDrawingClicked?: (id: string) => void;
+  onDrawingCreated: (drawing: Omit<Drawing, 'id'>) => void;
+  page: PDFPageProxy;
+  pageNumber: number;
+  selectedPage: number; // current selected page from parent
 }
 
 // Threshold for determining when to re-render at the current scale
@@ -657,10 +657,10 @@ export const ViewPage = (props: ViewPageProps) => {
   }, [pageNumber, page]);
 
   return (
-    <div ref={containerRef} className={classNames(classes.pageContainer, {}, [className])} id={id} data-page-number={pageNumber}>
+    <div className={classNames(classes.pageContainer, {}, [className])} data-page-number={pageNumber} id={id} ref={containerRef}>
       <div
-        ref={pageRef}
         className={classes.page}
+        ref={pageRef}
         style={{
           // Ensure the page container adapts to rotation
           ...(rotation === 90 || rotation === 270
@@ -671,8 +671,10 @@ export const ViewPage = (props: ViewPageProps) => {
             : {}),
         }}>
         <div
-          ref={canvasWrapperRef}
           className={classes.canvasWrapper}
+          onClick={handleDrawingClick}
+          onMouseDown={handleMouseDown}
+          ref={canvasWrapperRef}
           style={{
             // Ensure the canvas wrapper adapts to rotation
             ...(rotation === 90 || rotation === 270
@@ -684,38 +686,36 @@ export const ViewPage = (props: ViewPageProps) => {
                   alignItems: 'center',
                 }
               : {}),
-          }}
-          onMouseDown={handleMouseDown}
-          onClick={handleDrawingClick}>
-          <canvas ref={canvasRef} className={classes.pageCanvas} />
+          }}>
+          <canvas className={classes.pageCanvas} ref={canvasRef} />
 
           {/* Text Layer - only render when text tool is selected */}
           {(drawingMode === 'textUnderline' || drawingMode === 'textCrossedOut' || drawingMode === 'textHighlight') &&
             viewport && (
               <TextLayer
-                page={page}
-                viewport={viewport}
-                scale={scale}
-                rotation={rotation}
-                pageNumber={pageNumber}
-                onDrawingCreated={handleDrawingCreated}
-                pdfCanvasRef={canvasRef}
                 mobile={mobile}
+                onDrawingCreated={handleDrawingCreated}
+                page={page}
+                pageNumber={pageNumber}
+                pdfCanvasRef={canvasRef}
+                rotation={rotation}
+                scale={scale}
+                viewport={viewport}
               />
             )}
 
           {/* Drawing components - only render when respective tool is selected */}
           {shouldRenderDrawingLayers() && (
-            <DraftLayer pageNumber={pageNumber} onDrawingCreated={handleDrawingCreated} pdfCanvasRef={canvasRef} />
+            <DraftLayer onDrawingCreated={handleDrawingCreated} pageNumber={pageNumber} pdfCanvasRef={canvasRef} />
           )}
           {shouldRenderDrawingLayers() && drawingMode === 'drawArea' && (
-            <DrawAreaLayer pageNumber={pageNumber} onDrawingCreated={handleDrawingCreated} pdfCanvasRef={canvasRef} />
+            <DrawAreaLayer onDrawingCreated={handleDrawingCreated} pageNumber={pageNumber} pdfCanvasRef={canvasRef} />
           )}
           {/* Add rectSelection Layer */}
           {shouldRenderDrawingLayers() && drawingMode === 'rectSelection' && (
             <RectSelectionDrawingComponent
-              pageNumber={pageNumber}
               onDrawingCreated={handleDrawingCreated}
+              pageNumber={pageNumber}
               pdfCanvasRef={canvasRef}
             />
           )}
@@ -723,8 +723,8 @@ export const ViewPage = (props: ViewPageProps) => {
           {/* Add pinSelection Layer */}
           {shouldRenderDrawingLayers() && drawingMode === 'pinSelection' && (
             <PinSelectionDrawingComponent
-              pageNumber={pageNumber}
               onDrawingCreated={handleDrawingCreated}
+              pageNumber={pageNumber}
               pdfCanvasRef={canvasRef}
             />
           )}
@@ -735,7 +735,7 @@ export const ViewPage = (props: ViewPageProps) => {
               <ZoomAreaLayer pageNumber={pageNumber} pdfCanvasRef={canvasRef} />
             )}
 
-          <CompleteDrawings pageNumber={pageNumber} drawings={drawings} />
+          <CompleteDrawings drawings={drawings} pageNumber={pageNumber} />
         </div>
       </div>
     </div>

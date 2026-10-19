@@ -21,7 +21,7 @@ export const captureDrawingImage = (
 
   // Create a new canvas to combine PDF and drawing
   const doc = pdfCanvas.ownerDocument;
-  const newCanvas = doc && doc.createElement('canvas');
+  const newCanvas = doc?.createElement('canvas');
 
   if (!newCanvas) {
     return '';

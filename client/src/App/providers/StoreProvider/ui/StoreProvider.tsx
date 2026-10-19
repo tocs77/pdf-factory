@@ -1,14 +1,15 @@
-import { PropsWithChildren } from 'react';
+import type { ReducersMapObject } from '@reduxjs/toolkit';
+import type { PropsWithChildren } from 'react';
 import { Provider } from 'react-redux';
-import { ReducersMapObject } from '@reduxjs/toolkit';
 
+import type { DeepPartial } from '@/shared/helpers';
+
+import type { StateSchema } from '../config/StateSchema';
 import { createReduxStore } from '../config/store';
-import { StateSchema } from '../config/StateSchema';
-import { DeepPartial } from '@/shared/helpers';
 
 interface StoreProviderProps {
-  initialState?: StateSchema;
   asyncReducers?: DeepPartial<ReducersMapObject<StateSchema>>;
+  initialState?: StateSchema;
 }
 
 export const StoreProvider = (props: PropsWithChildren<StoreProviderProps>) => {

@@ -3,11 +3,11 @@
  */
 
 interface ScrollToPageOptions {
-  newPage: number;
-  currentPage: number;
-  totalPages: number;
   containerRef: React.RefObject<HTMLDivElement>;
+  currentPage: number;
+  newPage: number;
   pages: any[]; // PDFPageProxy[] type in actual usage
+  totalPages: number;
 }
 
 /**

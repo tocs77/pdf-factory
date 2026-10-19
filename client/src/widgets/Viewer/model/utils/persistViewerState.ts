@@ -1,4 +1,4 @@
-import { ViewerSchema } from '../types/viewerSchema';
+import type { ViewerSchema } from '../types/viewerSchema';
 
 const STORAGE_KEY = 'pdf-viewer-state';
 

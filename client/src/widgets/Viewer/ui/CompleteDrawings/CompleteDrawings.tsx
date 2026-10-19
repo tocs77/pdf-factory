@@ -1,27 +1,27 @@
-import { useEffect, useRef, useContext, forwardRef, useMemo, useLayoutEffect } from 'react';
+import { forwardRef, useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 
 import { ViewerContext } from '../../model/context/viewerContext';
-import { transformCoordinates } from '../../utils/rotationUtils';
+import type { Drawing, DrawingMisc, ImageAnnotation } from '../../model/types/Drawings';
 import {
-  renderFreehandPath,
-  renderRectangle,
-  renderLine,
   renderDrawArea,
-  renderTextUnderline,
+  renderFreehandPath,
+  renderLine,
+  renderpinSelection,
+  renderRectangle,
+  renderTextArea,
   renderTextCrossedOut,
   renderTextHighlight,
-  renderTextArea,
-  renderpinSelection,
+  renderTextUnderline,
 } from '../../utils/renderers';
 import { renderExtensionLine } from '../../utils/renderers/renderExtensionLine';
 import { renderRulerCompleted } from '../../utils/renderers/renderRulerCompleted';
-import { Drawing, ImageAnnotation, DrawingMisc } from '../../model/types/Drawings';
+import { transformCoordinates } from '../../utils/rotationUtils';
 
 import styles from './CompleteDrawings.module.scss';
 
 interface CompleteDrawingsProps {
-  pageNumber: number;
   drawings: Drawing[];
+  pageNumber: number;
 }
 
 /**
@@ -460,7 +460,7 @@ const CompleteDrawings = forwardRef<HTMLCanvasElement, CompleteDrawingsProps>(({
       currentNonImageDrawings.forEach((drawing) => {
         try {
           // Add type check for debugging
-          if (!drawing || !drawing.type) {
+          if (!drawing?.type) {
             console.error('Invalid drawing object:', drawing);
             return;
           }
@@ -693,7 +693,7 @@ const CompleteDrawings = forwardRef<HTMLCanvasElement, CompleteDrawingsProps>(({
     scheduleRender();
   }, []);
 
-  return <canvas ref={canvasRef} className={styles.drawingsCanvas} data-testid='complete-drawings-canvas' />;
+  return <canvas className={styles.drawingsCanvas} data-testid='complete-drawings-canvas' ref={canvasRef} />;
 });
 
 export default CompleteDrawings;

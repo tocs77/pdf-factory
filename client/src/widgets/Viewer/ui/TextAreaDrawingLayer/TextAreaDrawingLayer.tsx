@@ -1,16 +1,19 @@
-import React, { useEffect, useRef, useState, useContext } from 'react';
+import type React from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+
 import { ViewerContext } from '../../model/context/viewerContext';
-import { TextArea, Drawing } from '../../model/types/Drawings';
+import type { Drawing, TextArea } from '../../model/types/Drawings';
 import { captureDrawingImage } from '../../utils/captureDrawingImage';
-import { normalizeCoordinatesToZeroRotation } from '../../utils/rotationUtils';
 import { renderTextArea } from '../../utils/renderers';
+import { normalizeCoordinatesToZeroRotation } from '../../utils/rotationUtils';
+
 import classes from './TextAreaDrawingLayer.module.scss';
 
 interface TextAreaDrawingLayerProps {
-  pageNumber: number;
-  onDrawingCreated: (drawing: Drawing) => void;
-  pdfCanvasRef?: React.RefObject<HTMLCanvasElement>;
   draftMode?: boolean;
+  onDrawingCreated: (drawing: Drawing) => void;
+  pageNumber: number;
+  pdfCanvasRef?: React.RefObject<HTMLCanvasElement>;
 }
 
 interface Point {
@@ -19,10 +22,10 @@ interface Point {
 }
 
 interface Rectangle {
+  height: number;
   left: number;
   top: number;
   width: number;
-  height: number;
 }
 
 export const TextAreaDrawingLayer = (props: TextAreaDrawingLayerProps) => {
@@ -284,7 +287,7 @@ export const TextAreaDrawingLayer = (props: TextAreaDrawingLayerProps) => {
     };
 
     // Capture image
-    let image;
+    let image: string | undefined;
     if (!draftMode) {
       image = captureDrawingImage(
         pdfCanvasRef?.current || null,
@@ -519,22 +522,22 @@ export const TextAreaDrawingLayer = (props: TextAreaDrawingLayerProps) => {
   return (
     <div className={classes.textAreaDrawingLayer}>
       <canvas
-        ref={canvasRef}
         className={classes.drawingCanvas}
         onMouseDown={handleMouseDown}
+        onMouseLeave={handleMouseUp}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseUp}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
         onTouchCancel={handleTouchEnd}
+        onTouchEnd={handleTouchEnd}
+        onTouchMove={handleTouchMove}
+        onTouchStart={handleTouchStart}
+        ref={canvasRef}
       />
 
       {/* Shadow rectangle for resize operations */}
       <div
-        ref={shadowRectRef}
         className={classes.shadowRect}
+        ref={shadowRectRef}
         style={{
           display: 'none',
           position: 'absolute',
@@ -546,8 +549,8 @@ export const TextAreaDrawingLayer = (props: TextAreaDrawingLayerProps) => {
 
       {showTextInput && startPoint && endPoint && (
         <div
-          ref={textInputContainerRef}
           className={classes.textInputContainer}
+          ref={textInputContainerRef}
           style={{
             left: `${Math.min(startPoint.x, endPoint.x)}px`,
             top: `${Math.min(startPoint.y, endPoint.y)}px`,
@@ -555,17 +558,17 @@ export const TextAreaDrawingLayer = (props: TextAreaDrawingLayerProps) => {
             height: `${Math.abs(endPoint.y - startPoint.y)}px`,
           }}>
           <textarea
-            ref={textareaRef}
             className={classes.textInput}
-            value={text}
             onChange={handleTextChange}
             placeholder='Введите текст...'
+            ref={textareaRef}
             style={{
               fontSize: `${Math.max(baseFontSize * scale, 8)}px`, // Use calculated font size
               fontFamily: 'Arial', // Match the font used in renderTextArea
               lineHeight: '1.2', // Match the line height in renderTextArea
               color: drawingColor, // Match the text color with the drawing color
             }}
+            value={text}
           />
           <button className={classes.finishButton} onClick={handleFinishDrawing} onTouchEnd={handleFinishDrawing}>
             {'Завершить'}

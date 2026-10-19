@@ -1,4 +1,4 @@
-import { TextHighlight } from '../../model/types/Drawings';
+import type { TextHighlight } from '../../model/types/Drawings';
 import { transformCoordinates } from '../rotationUtils';
 
 /**
@@ -43,7 +43,7 @@ export const renderTextHighlight = (
     );
 
     // Calculate the correct width and height after rotation
-    let rectWidth, rectHeight;
+    let rectWidth: number, rectHeight: number;
 
     // For 90° and 270° rotations, width and height are essentially swapped
     // after the transformation

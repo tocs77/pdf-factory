@@ -1,4 +1,4 @@
-import { TextUnderline } from '../../model/types/Drawings';
+import type { TextUnderline } from '../../model/types/Drawings';
 import { transformCoordinates } from '../rotationUtils';
 
 /**

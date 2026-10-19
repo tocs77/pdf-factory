@@ -4,8 +4,9 @@ import { DraggableDialog } from '@/shared/UI/DraggableDialog';
 import { Portal } from '@/shared/UI/Portal';
 
 import { ViewerContext } from '../../model/context/viewerContext';
-import { DrawingMode } from '../../model/types/viewerSchema';
+import type { DrawingMode } from '../../model/types/viewerSchema';
 import { isLightColor } from '../../utils/textToolUtils';
+
 import styles from './DrawingMenuMobile.module.scss';
 
 // Dropdown styling constants
@@ -146,12 +147,12 @@ export const DrawingMenuMobile = () => {
 
   return (
     <DraggableDialog
+      grabAreas={['left', 'right']}
       initialXPos={dialogPosition.x}
       initialYPos={dialogPosition.y}
-      showHeader={false}
-      grabAreas={['left', 'right']}
       onPositionChange={setDialogPosition}
-      resizable={false}>
+      resizable={false}
+      showHeader={false}>
       <div className={styles.drawingMenuContainer} data-dragscroll-ignore='true'>
         <div className={styles.drawingOptions}>
           {!isAutoFinishMode && (
@@ -159,21 +160,21 @@ export const DrawingMenuMobile = () => {
               <button
                 className={styles.actionButton}
                 onClick={handleFinishClick}
-                title='Завершить рисование'
                 style={{
                   backgroundColor: drawingColor,
                   color: isLightColor(drawingColor) ? '#333' : 'white',
-                }}>
+                }}
+                title='Завершить рисование'>
                 <svg
-                  xmlns='http://www.w3.org/2000/svg'
-                  width='20'
-                  height='20'
-                  viewBox='0 0 24 24'
                   fill='none'
+                  height='20'
                   stroke='currentColor'
-                  strokeWidth='3'
                   strokeLinecap='round'
-                  strokeLinejoin='round'>
+                  strokeLinejoin='round'
+                  strokeWidth='3'
+                  viewBox='0 0 24 24'
+                  width='20'
+                  xmlns='http://www.w3.org/2000/svg'>
                   <polyline points='20 6 9 17 4 12'></polyline>
                 </svg>
               </button>
@@ -182,15 +183,15 @@ export const DrawingMenuMobile = () => {
                 onClick={handleCancelClick}
                 title='Отменить рисование'>
                 <svg
-                  xmlns='http://www.w3.org/2000/svg'
-                  width='20'
-                  height='20'
-                  viewBox='0 0 24 24'
                   fill='none'
+                  height='20'
                   stroke='currentColor'
-                  strokeWidth='2'>
-                  <line x1='18' y1='6' x2='6' y2='18'></line>
-                  <line x1='6' y1='6' x2='18' y2='18'></line>
+                  strokeWidth='2'
+                  viewBox='0 0 24 24'
+                  width='20'
+                  xmlns='http://www.w3.org/2000/svg'>
+                  <line x1='18' x2='6' y1='6' y2='18'></line>
+                  <line x1='6' x2='18' y1='6' y2='18'></line>
                 </svg>
               </button>
             </div>
@@ -198,11 +199,11 @@ export const DrawingMenuMobile = () => {
 
           <div className={styles.dropdownContainer}>
             <button
-              ref={colorButtonRef}
+              aria-label='Выбрать цвет'
               className={`${styles.dropdownButton} ${colorDropdownOpen ? styles.active : ''}`}
               onClick={() => setColorDropdownOpen(!colorDropdownOpen)}
+              ref={colorButtonRef}
               style={{ backgroundColor: drawingColor }}
-              aria-label='Выбрать цвет'
             />
             {colorDropdownOpen && (
               <Portal>
@@ -217,11 +218,11 @@ export const DrawingMenuMobile = () => {
                   }}>
                   {colorOptions.map((color) => (
                     <button
-                      key={color}
-                      className={`${styles.dropdownOption} ${color === drawingColor ? styles.active : ''}`}
-                      style={{ backgroundColor: color }}
-                      onClick={() => changeDrawingColor(color)}
                       aria-label={`Установить цвет: ${color}`}
+                      className={`${styles.dropdownOption} ${color === drawingColor ? styles.active : ''}`}
+                      key={color}
+                      onClick={() => changeDrawingColor(color)}
+                      style={{ backgroundColor: color }}
                     />
                   ))}
                 </div>
@@ -232,10 +233,10 @@ export const DrawingMenuMobile = () => {
           {!isOnlyColorMode && (
             <div className={styles.dropdownContainer}>
               <button
-                ref={widthButtonRef}
+                aria-label={isTextAreaMode ? 'Выбрать размер текста' : 'Выбрать толщину линии'}
                 className={`${styles.dropdownButton} ${widthDropdownOpen ? styles.active : ''}`}
                 onClick={() => setWidthDropdownOpen(!widthDropdownOpen)}
-                aria-label={isTextAreaMode ? 'Выбрать размер текста' : 'Выбрать толщину линии'}>
+                ref={widthButtonRef}>
                 {isTextAreaMode ? (
                   <div style={{ fontSize: `${10 + drawingLineWidth * 2}px`, fontWeight: 'bold' }}>T</div>
                 ) : (
@@ -255,10 +256,10 @@ export const DrawingMenuMobile = () => {
                     }}>
                     {lineWidthOptions.map((width) => (
                       <button
-                        key={width}
+                        aria-label={isTextAreaMode ? `Установить размер текста: ${width}` : `Установить толщину линии: ${width}`}
                         className={`${styles.dropdownOption} ${width === drawingLineWidth ? styles.active : ''}`}
-                        onClick={() => changeLineWidth(width)}
-                        aria-label={isTextAreaMode ? `Установить размер текста: ${width}` : `Установить толщину линии: ${width}`}>
+                        key={width}
+                        onClick={() => changeLineWidth(width)}>
                         {isTextAreaMode ? (
                           <div style={{ fontSize: `${10 + width * 2}px`, fontWeight: 'bold' }}>T</div>
                         ) : (
@@ -275,10 +276,10 @@ export const DrawingMenuMobile = () => {
           {!isOnlyColorMode && (
             <div className={styles.dropdownContainer}>
               <button
-                ref={opacityButtonRef}
+                aria-label='Выбрать прозрачность'
                 className={`${styles.dropdownButton} ${opacityDropdownOpen ? styles.active : ''}`}
                 onClick={() => setOpacityDropdownOpen(!opacityDropdownOpen)}
-                aria-label='Выбрать прозрачность'>
+                ref={opacityButtonRef}>
                 <div
                   style={{
                     width: '20px',
@@ -305,10 +306,10 @@ export const DrawingMenuMobile = () => {
                       const transparencyPercent = Math.round((1 - opacity) * 100);
                       return (
                         <button
-                          key={opacity}
+                          aria-label={`Установить прозрачность: ${transparencyPercent}%`}
                           className={`${styles.dropdownOption} ${opacity === drawingOpacity ? styles.active : ''}`}
-                          onClick={() => changeOpacity(opacity)}
-                          aria-label={`Установить прозрачность: ${transparencyPercent}%`}>
+                          key={opacity}
+                          onClick={() => changeOpacity(opacity)}>
                           <div
                             style={{
                               width: '20px',

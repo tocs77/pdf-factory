@@ -1,5 +1,5 @@
-import { Drawing } from '../model/types/Drawings';
-import { DrawingDto } from '../model/types/DrawingDto';
+import type { DrawingDto } from '../model/types/DrawingDto';
+import type { Drawing } from '../model/types/Drawings';
 
 export const convertDrawingDtoToDrawing = (drawingDto: DrawingDto): Drawing => {
   return {

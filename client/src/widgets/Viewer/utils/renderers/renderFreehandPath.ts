@@ -1,4 +1,4 @@
-import { DrawingPath } from '../../model/types/Drawings';
+import type { DrawingPath } from '../../model/types/Drawings';
 import { transformCoordinates } from '../rotationUtils';
 
 /**

@@ -1,4 +1,4 @@
-import { PinSelection } from '../../model/types/Drawings';
+import type { PinSelection } from '../../model/types/Drawings';
 import { transformCoordinates } from '../rotationUtils';
 
 /**
