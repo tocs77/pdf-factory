@@ -23,11 +23,12 @@ interface ViewerMenuProps {
   hasCompare?: boolean;
   mobile: boolean;
   onPageChange?: (pageNumber: number) => void;
+  onZoom?: (newScale: number) => void;
   viewOnly?: boolean;
 }
 
 export const ViewerMenu = (props: ViewerMenuProps) => {
-  const { currentPage, onPageChange, hasCompare, viewOnly = false, extendedControls, mobile } = props;
+  const { currentPage, onPageChange, onZoom, hasCompare, viewOnly = false, extendedControls, mobile } = props;
   const { state, dispatch } = useContext(ViewerContext);
   const { scale, drawingMode, showThumbnails, compareMode, zoomWithCtrl } = state;
 
@@ -49,8 +50,8 @@ export const ViewerMenu = (props: ViewerMenuProps) => {
     dispatch({ type: 'toggleThumbnails' });
   }, []);
 
-  const zoomIn = () => dispatch({ type: 'setScale', payload: scale + 0.25 });
-  const zoomOut = () => dispatch({ type: 'setScale', payload: scale - 0.25 });
+  const zoomIn = () => (onZoom ? onZoom(scale + 0.25) : dispatch({ type: 'setScale', payload: scale + 0.25 }));
+  const zoomOut = () => (onZoom ? onZoom(scale - 0.25) : dispatch({ type: 'setScale', payload: scale - 0.25 }));
 
   const rotatePageClockwise = () => {
     // Prevent rapid clicks by checking if rotation is already in progress

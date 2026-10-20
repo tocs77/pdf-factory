@@ -201,8 +201,10 @@ export const ZoomAreaLayer = (props: ZoomAreaLayerProps) => {
     // Update the scale first
     dispatch({ type: 'setScale', payload: newScale });
 
-    // After scale change, recalculate the coordinates and scroll
-    setTimeout(() => {
+    // After scale change, recalculate the coordinates and scroll.
+    // Page layout size is committed synchronously with the scale change, so a
+    // single rAF is enough to read the updated geometry.
+    requestAnimationFrame(() => {
       if (!scrollContainer || !pdfCanvasRef?.current) return;
 
       const updatedPdfCanvas = pdfCanvasRef.current;
@@ -239,7 +241,7 @@ export const ZoomAreaLayer = (props: ZoomAreaLayerProps) => {
         top: scrollTop,
         behavior: 'smooth',
       });
-    }, 100);
+    });
 
     // Reset state and turn off zoomArea mode
     setIsSelecting(false);

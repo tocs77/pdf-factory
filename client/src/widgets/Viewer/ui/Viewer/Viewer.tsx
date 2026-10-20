@@ -4,7 +4,7 @@ import { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, us
 
 import { useDragToScroll } from '../../hooks/useDragToScroll';
 import { useScrollToDraw } from '../../hooks/useScrollToDraw';
-import { useZoomToMouse } from '../../hooks/useZoomToMouse';
+import { useViewerZoom } from '../../hooks/useViewerZoom';
 import { useZoomToPinch } from '../../hooks/useZoomToPinch';
 import { ViewerProvider } from '../../model/context/ViewerProvider';
 import { ViewerContext } from '../../model/context/viewerContext';
@@ -151,7 +151,7 @@ const PdfViewerInternal = forwardRef<PdfViewerRef, PdfViewerProps>((props, ref) 
   });
 
   // Setup zoom functionality using the custom hook
-  useZoomToMouse({ scale, dispatch, containerRef: pdfContainerRef, zoomWithCtrl });
+  const { zoomTo } = useViewerZoom({ scale, dispatch, containerRef: pdfContainerRef, zoomWithCtrl });
 
   // Setup pinch zoom functionality for mobile using the custom hook
   const { bind: pinchBind } = useZoomToPinch({
@@ -480,6 +480,7 @@ const PdfViewerInternal = forwardRef<PdfViewerRef, PdfViewerProps>((props, ref) 
           hasCompare={!!compareUrl}
           mobile={isMobile}
           onPageChange={handlePageChange}
+          onZoom={zoomTo}
           viewOnly={viewOnly}
         />
 
