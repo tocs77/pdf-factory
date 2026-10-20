@@ -1,5 +1,6 @@
 import type { DrawArea, RectSelection } from '../../model/types/Drawings';
 import { transformCoordinates } from '../rotationUtils';
+import { STROKE_REFERENCE_SCALE } from './renderConstants';
 
 /**
  * Renders a draw area on the canvas
@@ -64,7 +65,7 @@ export const renderDrawArea = (
   // Draw border only (no fill) with the line width from the context
   ctx.strokeStyle = drawing.style.strokeColor;
   // Apply the line width from the context that was saved with the area
-  ctx.lineWidth = drawing.style.strokeWidth * scale;
+  ctx.lineWidth = drawing.style.strokeWidth * STROKE_REFERENCE_SCALE;
   ctx.globalAlpha = drawing.style.opacity ?? 1;
   ctx.strokeRect(areaStartX, areaStartY, areaWidth, areaHeight);
 };

@@ -1,5 +1,6 @@
 import type { DrawingPath } from '../../model/types/Drawings';
 import { transformCoordinates } from '../rotationUtils';
+import { STROKE_REFERENCE_SCALE } from './renderConstants';
 
 /**
  * Renders a freehand drawing path on the canvas
@@ -19,7 +20,7 @@ export const renderFreehandPath = (
     // Get path-specific style if available, otherwise use the default style
     const pathStyle = drawing.pathStyles?.[pathIndex] || drawing.style;
     ctx.strokeStyle = pathStyle.strokeColor;
-    ctx.lineWidth = pathStyle.strokeWidth * scale; // Apply current scale to line width
+    ctx.lineWidth = pathStyle.strokeWidth * STROKE_REFERENCE_SCALE; // Constant on-screen thickness
     ctx.globalAlpha = pathStyle.opacity ?? 1;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';

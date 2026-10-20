@@ -1,5 +1,6 @@
 import type { PinSelection } from '../../model/types/Drawings';
 import { transformCoordinates } from '../rotationUtils';
+import { STROKE_REFERENCE_SCALE } from './renderConstants';
 
 /**
  * Renders a map-style pin icon on the canvas for pinSelection
@@ -23,7 +24,7 @@ export const renderpinSelection = (
   ctx.beginPath();
   ctx.fillStyle = pinColor;
   ctx.strokeStyle = '#000000'; // Black outline
-  ctx.lineWidth = 1 * scale;
+  ctx.lineWidth = STROKE_REFERENCE_SCALE;
 
   // Draw the main circle part of the pin (head)
   // The position (x, y) is the tip, so center the circle above it

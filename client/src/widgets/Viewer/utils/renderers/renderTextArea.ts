@@ -1,5 +1,6 @@
 import type { TextArea } from '../../model/types/Drawings';
 import { transformCoordinates } from '../rotationUtils';
+import { STROKE_REFERENCE_SCALE } from './renderConstants';
 
 /**
  * Renders a text area on the canvas
@@ -41,7 +42,7 @@ export const renderTextArea = (
 
   // Draw the rectangle border
   ctx.strokeStyle = drawing.style.strokeColor;
-  const strokeWidth = drawing.style.strokeWidth * scale;
+  const strokeWidth = drawing.style.strokeWidth * STROKE_REFERENCE_SCALE;
   ctx.lineWidth = strokeWidth;
   ctx.globalAlpha = drawing.style.opacity ?? 1;
   ctx.strokeRect(drawX, drawY, areaWidth, areaHeight);

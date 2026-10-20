@@ -1,5 +1,6 @@
 import type { Line } from '../../model/types/Drawings';
 import { transformCoordinates } from '../rotationUtils';
+import { STROKE_REFERENCE_SCALE } from './renderConstants';
 
 /**
  * Renders a line drawing on the canvas
@@ -17,7 +18,7 @@ export const renderLine = (
     // Get line-specific style if available, otherwise use the default style
     const lineStyle = drawing.lineStyles?.[lineIndex] || drawing.style;
     ctx.strokeStyle = lineStyle.strokeColor;
-    ctx.lineWidth = lineStyle.strokeWidth * scale;
+    ctx.lineWidth = lineStyle.strokeWidth * STROKE_REFERENCE_SCALE;
     ctx.globalAlpha = lineStyle.opacity ?? 1;
     ctx.lineCap = 'round';
 
