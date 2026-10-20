@@ -15,9 +15,17 @@ const RESET_ZOOM_SCALE = 1.5; // Ctrl+0 target (matches initialViewerState.scale
 const clampScale = (scale: number): number => Math.max(MIN_ZOOM_SCALE, Math.min(MAX_ZOOM_SCALE, scale));
 
 // Anchor point captured before a scale dispatch. relX/relY are the anchor
-// position in container-viewport pixels; scroll values and scale describe the
-// committed layout at capture time.
+// position in container-viewport pixels.
+//
+// When a page element sits under the anchor we store the element + the
+// anchor's fractional position inside it — this survives the fixed inter-page
+// gaps and auto-centering margins, which do NOT scale with zoom (pure
+// scroll-ratio math drifts on multi-page documents). The scroll/scale fields
+// are the fallback for anchors over a gap between pages.
 interface ZoomAnchor {
+  el: HTMLElement | null;
+  fx: number;
+  fy: number;
   relX: number;
   relY: number;
   scale: number;
@@ -83,13 +91,31 @@ export const useViewerZoom = ({ scale, dispatch, containerRef, zoomWithCtrl, pin
       }
 
       const rect = container.getBoundingClientRect();
-      pendingAnchorRef.current = {
-        relX: clientX !== undefined ? clientX - rect.left : rect.width / 2,
-        relY: clientY !== undefined ? clientY - rect.top : rect.height / 2,
+      const anchorX = clientX !== undefined ? clientX : rect.left + rect.width / 2;
+      const anchorY = clientY !== undefined ? clientY : rect.top + rect.height / 2;
+
+      const anchor: ZoomAnchor = {
+        el: null,
+        fx: 0,
+        fy: 0,
+        relX: anchorX - rect.left,
+        relY: anchorY - rect.top,
         scrollLeft: container.scrollLeft,
         scrollTop: container.scrollTop,
         scale: committed,
       };
+
+      // Anchor to the page element under the point — its fractional offset is
+      // layout-invariant, so re-measuring after the commit is exact
+      const el = document.elementFromPoint(anchorX, anchorY)?.closest('[data-page-number]');
+      if (el instanceof HTMLElement && container.contains(el)) {
+        const elRect = el.getBoundingClientRect();
+        anchor.el = el;
+        anchor.fx = elRect.width > 0 ? (anchorX - elRect.left) / elRect.width : 0.5;
+        anchor.fy = elRect.height > 0 ? (anchorY - elRect.top) / elRect.height : 0.5;
+      }
+
+      pendingAnchorRef.current = anchor;
 
       pendingScaleRef.current = clamped;
       if (rafIdRef.current === null) {
@@ -114,11 +140,20 @@ export const useViewerZoom = ({ scale, dispatch, containerRef, zoomWithCtrl, pin
     const container = containerRef.current;
     if (!anchor || !container || anchor.scale === 0) return;
 
+    // Element-anchored restore: re-measure where the anchored fraction of the
+    // page ended up and shift scroll so it sits back under the cursor
+    if (anchor.el && container.contains(anchor.el)) {
+      const elRect = anchor.el.getBoundingClientRect();
+      const containerRect = container.getBoundingClientRect();
+      container.scrollLeft += elRect.left + anchor.fx * elRect.width - (containerRect.left + anchor.relX);
+      container.scrollTop += elRect.top + anchor.fy * elRect.height - (containerRect.top + anchor.relY);
+      return;
+    }
+
+    // Fallback (anchor over a gap between pages): uniform scale math
     const ratio = scale / anchor.scale;
     if (ratio === 1) return;
 
-    // Keep the content point under the anchor fixed:
-    // contentX = (scrollLeft + relX) / oldScale  →  scrollLeft' = contentX * newScale - relX
     container.scrollLeft = anchor.scrollLeft * ratio + anchor.relX * (ratio - 1);
     container.scrollTop = anchor.scrollTop * ratio + anchor.relY * (ratio - 1);
   }, [scale, containerRef]);
