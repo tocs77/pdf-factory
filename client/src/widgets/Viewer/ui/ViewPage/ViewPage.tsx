@@ -39,7 +39,7 @@ export const ViewPage = (props: ViewPageProps) => {
   const rotation = pageRotations[pageNumber] || 0;
 
   const { containerRef, inView, isCentered } = usePageVisibility({ pageNumber, scale });
-  const { canvasRef, canvasWrapperRef, viewport, hasRendered } = usePageCanvasRender({
+  const { canvasRef, canvasWrapperRef, viewport, hasRendered, pageWidth, pageHeight } = usePageCanvasRender({
     inView,
     isPinchZooming,
     isWheelZooming,
@@ -125,16 +125,11 @@ export const ViewPage = (props: ViewPageProps) => {
           onMouseDown={handleMouseDown}
           ref={canvasWrapperRef}
           style={{
-            // Ensure the canvas wrapper adapts to rotation
-            ...(rotation === 90 || rotation === 270
-              ? {
-                  width: 'auto',
-                  height: 'auto',
-                  display: 'flex',
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                }
-              : {}),
+            // Layout size is a pure function of scale+rotation, applied at
+            // commit time — the canvas bitmap (width/height: 100%) CSS-stretches
+            // until the async page.render() catches up
+            width: pageWidth,
+            height: pageHeight,
           }}>
           <canvas className={classes.pageCanvas} ref={canvasRef} />
 
