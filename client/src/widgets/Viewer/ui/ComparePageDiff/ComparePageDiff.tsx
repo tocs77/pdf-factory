@@ -1,7 +1,6 @@
 import type { PDFPageProxy, RenderTask } from 'pdfjs-dist/types/src/display/api';
-import { useContext, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 
-import { ViewerContext } from '../../model/context/viewerContext';
 import { classNames } from '../../utils/classNames';
 
 import classes from './ComparePageDiff.module.scss';
@@ -11,10 +10,13 @@ interface ComparePageDiffProps {
   comparePage: PDFPageProxy | null; // Second page for comparison, might be null
   comparisonColor: string; // Color for unique content on the comparison page
   id: string;
+  isZooming: boolean;
   mainColor: string; // Color for unique content on the main page
   onBecameVisible?: (pageNumber: number) => void;
   page: PDFPageProxy;
   pageNumber: number;
+  rotation: number;
+  scale: number;
 }
 
 // Helper function to parse hex color (e.g., #RRGGBB) to RGB
@@ -32,7 +34,7 @@ const hexToRgb = (hex: string): { r: number; g: number; b: number } | null => {
 // Color for pixels that match on both pages
 const MIX_COLOR = { r: 0, g: 0, b: 0 }; // Black
 
-export const ComparePageDiff = ({
+const ComparePageDiffComponent = ({
   page,
   comparePage,
   pageNumber,
@@ -41,10 +43,10 @@ export const ComparePageDiff = ({
   mainColor,
   comparisonColor,
   onBecameVisible,
+  isZooming,
+  rotation,
+  scale,
 }: ComparePageDiffProps) => {
-  const { state } = useContext(ViewerContext);
-  const { pageRotations, scale } = state;
-
   // Refs for the canvases
   const primaryCanvasRef = useRef<HTMLCanvasElement>(null!); // Hidden canvas for main page rendering
   const compareCanvasRef = useRef<HTMLCanvasElement>(null!); // Hidden canvas for comparison page rendering
@@ -53,14 +55,23 @@ export const ComparePageDiff = ({
   // Refs for DOM elements
   const containerRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<HTMLDivElement>(null);
-  const canvasWrapperRef = useRef<HTMLDivElement>(null);
 
   // State variables
   const [inView, setInView] = useState(false);
   const [hasRenderedPrimary, setHasRenderedPrimary] = useState(false);
   const [hasRenderedCompare, setHasRenderedCompare] = useState(false);
 
-  const rotation = pageRotations[pageNumber] || 0;
+  // CSS layout size is a synchronous function of scale+rotation — the result
+  // canvas bitmap CSS-stretches during zoom; sources re-render and re-diff
+  // when the gesture settles
+  const primaryViewport = useMemo(() => page.getViewport({ scale, rotation, dontFlip: false }), [page, scale, rotation]);
+  const compareViewport = useMemo(
+    () => comparePage?.getViewport({ scale, rotation, dontFlip: false }),
+    [comparePage, scale, rotation],
+  );
+
+  const maxCSSWidth = Math.floor(Math.max(primaryViewport.width, compareViewport?.width ?? 0));
+  const maxCSSHeight = Math.floor(Math.max(primaryViewport.height, compareViewport?.height ?? 0));
 
   // Use Intersection Observer to detect when the page is visible
   useEffect(() => {
@@ -108,42 +119,21 @@ export const ComparePageDiff = ({
   const shouldRenderPrimary = inView || hasRenderedPrimary;
   const shouldRenderCompare = (inView || hasRenderedCompare) && !!comparePage;
 
-  // Setup canvas dimensions and context
+  // Setup canvas backing store and context — CSS size is handled by inline
+  // styles at commit time, not here
   const setupCanvas = (canvas: HTMLCanvasElement | null, currentViewport: any) => {
     if (!canvas) return null;
 
-    const parent = canvas.parentElement;
-    if (!parent) return null;
-
     const outputScale = window.devicePixelRatio || 1;
-    const totalScale = outputScale; // Using device pixel ratio for sharpness
-    const isRotated90or270 = rotation === 90 || rotation === 270;
-
-    // Set canvas style dimensions based on viewport
-    if (isRotated90or270) {
-      parent.style.width = `${Math.floor(currentViewport.width)}px`;
-      parent.style.height = `${Math.floor(currentViewport.height)}px`;
-      canvas.style.width = `${Math.floor(currentViewport.width)}px`;
-      canvas.style.height = `${Math.floor(currentViewport.height)}px`;
-    } else {
-      canvas.style.width = `${Math.floor(currentViewport.width)}px`;
-      canvas.style.height = `${Math.floor(currentViewport.height)}px`;
-    }
 
     // Set canvas actual dimensions considering device pixel ratio
-    canvas.width = Math.floor(currentViewport.width * totalScale);
-    canvas.height = Math.floor(currentViewport.height * totalScale);
-
-    // Ensure the wrapper matches the canvas size
-    if (canvasWrapperRef.current) {
-      canvasWrapperRef.current.style.width = canvas.style.width;
-      canvasWrapperRef.current.style.height = canvas.style.height;
-    }
+    canvas.width = Math.floor(currentViewport.width * outputScale);
+    canvas.height = Math.floor(currentViewport.height * outputScale);
 
     return {
       canvas,
       ctx: canvas.getContext('2d', { willReadFrequently: true }), // Enable optimizations for getImageData
-      scale: totalScale,
+      scale: outputScale,
     };
   };
 
@@ -303,6 +293,9 @@ export const ComparePageDiff = ({
     shouldRender: boolean,
     setHasRendered: (value: boolean) => void,
   ) => {
+    // During a zoom gesture the result bitmap CSS-stretches — sources
+    // re-render and re-diff once the gesture settles
+    if (isZooming) return;
     if (!pdfPage || !canvasRef.current || !shouldRender) return;
 
     let isMounted = true;
@@ -349,7 +342,7 @@ export const ComparePageDiff = ({
   // Effect to render the primary page
   useEffect(() => {
     return renderPageToCanvas(page, primaryCanvasRef, shouldRenderPrimary, setHasRenderedPrimary);
-  }, [page, scale, rotation, shouldRenderPrimary]); // Dependencies for primary rendering
+  }, [page, scale, rotation, shouldRenderPrimary, isZooming]); // Dependencies for primary rendering
 
   // Effect to render the comparison page
   useEffect(() => {
@@ -362,7 +355,7 @@ export const ComparePageDiff = ({
       compareAndGenerateResult(); // Trigger comparison with only primary rendered
       return () => {}; // No cleanup needed if no compare page
     }
-  }, [comparePage, scale, rotation, shouldRenderCompare]); // Dependencies for comparison rendering
+  }, [comparePage, scale, rotation, shouldRenderCompare, isZooming]); // Dependencies for comparison rendering
 
   // Effect to re-run comparison if rendering status changes (e.g., compare page added/removed)
   useEffect(() => {
@@ -371,6 +364,10 @@ export const ComparePageDiff = ({
 
   // Effect to reset rendering state when scale or rotation changes
   useEffect(() => {
+    // Keep the bitmaps during a zoom gesture so the result canvas can
+    // CSS-stretch; sources re-render when the gesture settles
+    if (isZooming) return;
+
     setHasRenderedPrimary(false);
     setHasRenderedCompare(false);
     // Optionally clear the result canvas here if desired for immediate feedback
@@ -378,7 +375,7 @@ export const ComparePageDiff = ({
       const ctx = resultCanvasRef.current.getContext('2d');
       ctx?.clearRect(0, 0, resultCanvasRef.current.width, resultCanvasRef.current.height);
     }
-  }, [rotation, scale]);
+  }, [rotation, scale, isZooming]);
 
   return (
     <div className={classNames(classes.pageContainer, {}, [className])} data-page-number={pageNumber} id={id} ref={containerRef}>
@@ -388,22 +385,17 @@ export const ComparePageDiff = ({
         style={{
           ...(rotation === 90 || rotation === 270 ? { width: 'auto', height: 'auto' } : {}),
         }}>
-        <div
-          className={classes.canvasWrapper}
-          ref={canvasWrapperRef}
-          style={{
-            ...(rotation === 90 || rotation === 270
-              ? { width: 'auto', height: 'auto', display: 'flex', justifyContent: 'center', alignItems: 'center' }
-              : {}),
-          }}>
+        <div className={classes.canvasWrapper} style={{ width: maxCSSWidth, height: maxCSSHeight }}>
           {/* Hidden canvases used only for off-screen rendering and pixel access */}
           <canvas className={classes.pageCanvas} ref={primaryCanvasRef} style={{ display: 'none' }} />
           <canvas className={classes.pageCanvas} ref={compareCanvasRef} style={{ display: 'none' }} />
 
           {/* Visible canvas displaying the final comparison result */}
-          <canvas className={classes.pageCanvas} ref={resultCanvasRef} />
+          <canvas className={classes.pageCanvas} ref={resultCanvasRef} style={{ width: maxCSSWidth, height: maxCSSHeight }} />
         </div>
       </div>
     </div>
   );
 };
+
+export const ComparePageDiff = memo(ComparePageDiffComponent);

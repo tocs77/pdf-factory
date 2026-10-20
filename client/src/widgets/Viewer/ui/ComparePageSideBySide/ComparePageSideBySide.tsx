@@ -1,8 +1,7 @@
 import type { PDFPageProxy } from 'pdfjs-dist';
 import type React from 'react';
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { ViewerContext } from '../../model/context/viewerContext';
 import { classNames } from '../../utils/classNames';
 import { forceReleaseDrag, setSliderDragging } from '../../utils/dragControl/dragControl';
 
@@ -12,22 +11,25 @@ interface ComparePageSideBySideProps {
   className?: string;
   comparePage: PDFPageProxy | null;
   id: string;
+  isZooming: boolean;
   onBecameVisible?: (pageNumber: number) => void;
   page: PDFPageProxy;
   pageNumber: number;
+  rotation: number;
+  scale: number;
 }
 
-export const ComparePageSideBySide: React.FC<ComparePageSideBySideProps> = ({
+const ComparePageSideBySideComponent: React.FC<ComparePageSideBySideProps> = ({
   page,
   comparePage,
   pageNumber,
   id,
   className,
   onBecameVisible,
+  isZooming,
+  rotation,
+  scale,
 }) => {
-  const { state } = useContext(ViewerContext);
-  const { pageRotations, scale } = state;
-
   const primaryCanvasRef = useRef<HTMLCanvasElement>(null!);
   const compareCanvasRef = useRef<HTMLCanvasElement>(null!);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -40,7 +42,27 @@ export const ComparePageSideBySide: React.FC<ComparePageSideBySideProps> = ({
   const [sliderPosition, setSliderPosition] = useState(50);
   const [isDraggingSlider, setIsDraggingSlider] = useState(false);
 
-  const rotation = pageRotations[pageNumber] || 0;
+  // Monotonic render generation per canvas — stale renders can't clobber newer state
+  const primaryGenRef = useRef(0);
+  const compareGenRef = useRef(0);
+  const primaryTaskRef = useRef<ReturnType<typeof page.render> | null>(null);
+  const compareTaskRef = useRef<ReturnType<typeof page.render> | null>(null);
+
+  // CSS layout size is a synchronous function of scale+rotation — the canvas
+  // bitmaps CSS-stretch during zoom and re-render when the gesture settles
+  const primaryViewport = useMemo(() => page.getViewport({ scale, rotation, dontFlip: false }), [page, scale, rotation]);
+  const compareViewport = useMemo(
+    () => comparePage?.getViewport({ scale, rotation, dontFlip: false }),
+    [comparePage, scale, rotation],
+  );
+
+  const primaryCSSWidth = Math.floor(primaryViewport.width);
+  const primaryCSSHeight = Math.floor(primaryViewport.height);
+  const compareCSSWidth = compareViewport ? Math.floor(compareViewport.width) : 0;
+  const compareCSSHeight = compareViewport ? Math.floor(compareViewport.height) : 0;
+
+  const maxWidth = Math.max(primaryCSSWidth, compareCSSWidth);
+  const maxHeight = Math.max(primaryCSSHeight, compareCSSHeight);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -74,24 +96,8 @@ export const ComparePageSideBySide: React.FC<ComparePageSideBySideProps> = ({
 
     if (inView && isContentRendered && onBecameVisible) {
       onBecameVisible(pageNumber);
-
-      if (inView && isContentRendered && sideBySideContainerRef.current) {
-        const primaryViewport = page.getViewport({ scale, rotation, dontFlip: false });
-        const compareViewport = comparePage?.getViewport({ scale, rotation, dontFlip: false });
-
-        const primaryCSSWidth = Math.floor(primaryViewport.width);
-        const primaryCSSHeight = Math.floor(primaryViewport.height);
-        const compareCSSWidth = compareViewport ? Math.floor(compareViewport.width) : 0;
-        const compareCSSHeight = compareViewport ? Math.floor(compareViewport.height) : 0;
-
-        const maxWidth = Math.max(primaryCSSWidth, compareCSSWidth);
-        const maxHeight = Math.max(primaryCSSHeight, compareCSSHeight);
-
-        sideBySideContainerRef.current.style.width = `${maxWidth}px`;
-        sideBySideContainerRef.current.style.height = `${maxHeight}px`;
-      }
     }
-  }, [inView, hasRenderedPrimary, hasRenderedCompare, comparePage, pageNumber, onBecameVisible, scale, rotation, page]);
+  }, [inView, hasRenderedPrimary, hasRenderedCompare, comparePage, pageNumber, onBecameVisible]);
 
   const shouldRender = inView || hasRenderedPrimary || hasRenderedCompare;
 
@@ -100,7 +106,14 @@ export const ComparePageSideBySide: React.FC<ComparePageSideBySideProps> = ({
       pdfPage: PDFPageProxy | null,
       canvasRef: React.RefObject<HTMLCanvasElement>,
       setHasRendered: (value: boolean) => void,
+      genRef: React.MutableRefObject<number>,
+      taskRef: React.MutableRefObject<ReturnType<typeof page.render> | null>,
     ) => {
+      // During a zoom gesture the existing bitmap CSS-stretches — the
+      // re-render happens once the gesture settles
+      if (isZooming) return;
+
+      const gen = ++genRef.current;
       setHasRendered(false);
 
       if (!pdfPage || !canvasRef.current || !shouldRender) {
@@ -117,16 +130,8 @@ export const ComparePageSideBySide: React.FC<ComparePageSideBySideProps> = ({
 
       const cssWidth = Math.floor(currentViewport.width);
       const cssHeight = Math.floor(currentViewport.height);
-      canvas.style.width = `${cssWidth}px`;
-      canvas.style.height = `${cssHeight}px`;
       canvas.width = Math.floor(cssWidth * outputScale);
       canvas.height = Math.floor(cssHeight * outputScale);
-
-      const sideBySideWrapper = sideBySideContainerRef.current;
-      if (sideBySideWrapper) {
-        sideBySideWrapper.style.width = canvas.style.width;
-        sideBySideWrapper.style.height = canvas.style.height;
-      }
 
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
@@ -134,11 +139,13 @@ export const ComparePageSideBySide: React.FC<ComparePageSideBySideProps> = ({
       ctx.scale(outputScale, outputScale);
       const renderContext = { canvasContext: ctx, viewport: currentViewport, canvas: canvasRef.current };
 
-      let renderTask: ReturnType<typeof pdfPage.render> | null = null;
       try {
         ctx.clearRect(0, 0, canvas.width / outputScale, canvas.height / outputScale);
-        renderTask = pdfPage.render(renderContext);
+        const renderTask = pdfPage.render(renderContext);
+        taskRef.current = renderTask;
         await renderTask.promise;
+        if (gen !== genRef.current) return;
+        taskRef.current = null;
         setHasRendered(true);
       } catch (error: any) {
         if (error.name !== 'RenderingCancelledException') {
@@ -146,21 +153,31 @@ export const ComparePageSideBySide: React.FC<ComparePageSideBySideProps> = ({
         } else {
           console.debug(`Rendering cancelled for page ${pageNumber} (side-by-side)`);
         }
-        setHasRendered(false);
-      } finally {
-        renderTask = null;
+        if (gen === genRef.current) {
+          setHasRendered(false);
+        }
       }
     },
-    [shouldRender, scale, rotation, pageNumber],
+    [shouldRender, scale, rotation, pageNumber, isZooming, page],
   );
 
   useEffect(() => {
-    renderPageToCanvas(page, primaryCanvasRef, setHasRenderedPrimary);
+    renderPageToCanvas(page, primaryCanvasRef, setHasRenderedPrimary, primaryGenRef, primaryTaskRef);
   }, [page, renderPageToCanvas]);
 
   useEffect(() => {
-    renderPageToCanvas(comparePage, compareCanvasRef, setHasRenderedCompare);
+    renderPageToCanvas(comparePage, compareCanvasRef, setHasRenderedCompare, compareGenRef, compareTaskRef);
   }, [comparePage, renderPageToCanvas]);
+
+  // Cancel in-flight renders on unmount
+  useEffect(() => {
+    return () => {
+      primaryGenRef.current += 1;
+      compareGenRef.current += 1;
+      primaryTaskRef.current?.cancel();
+      compareTaskRef.current?.cancel();
+    };
+  }, []);
 
   useEffect(() => {
     const touchMoveOptions = { passive: false, capture: true };
@@ -297,13 +314,18 @@ export const ComparePageSideBySide: React.FC<ComparePageSideBySideProps> = ({
   return (
     <div className={classNames(classes.pageContainer, {}, [className])} data-page-number={pageNumber} id={id} ref={containerRef}>
       {shouldRender && (
-        <div className={classes.sideBySideWrapper} ref={sideBySideContainerRef}>
+        <div className={classes.sideBySideWrapper} ref={sideBySideContainerRef} style={{ width: maxWidth, height: maxHeight }}>
           <div
             className={classNames(classes.pageHalf, {}, [classes.comparePage])}
             style={{ clipPath: `inset(0 0 0 ${sliderPosition}%)` }}>
             <div className={classes.canvasContainer}>
               {comparePage ? (
-                <canvas className={classes.pageCanvas} id={`compare-canvas-${pageNumber}`} ref={compareCanvasRef} />
+                <canvas
+                  className={classes.pageCanvas}
+                  id={`compare-canvas-${pageNumber}`}
+                  ref={compareCanvasRef}
+                  style={{ width: compareCSSWidth, height: compareCSSHeight }}
+                />
               ) : (
                 <div className={classes.noComparePage}>No comparison page selected</div>
               )}
@@ -312,7 +334,14 @@ export const ComparePageSideBySide: React.FC<ComparePageSideBySideProps> = ({
 
           <div className={classes.pageHalf} style={{ clipPath: `inset(0 ${100 - sliderPosition}% 0 0)` }}>
             <div className={classes.canvasContainer}>
-              {page && <canvas className={classes.pageCanvas} id={`primary-canvas-${pageNumber}`} ref={primaryCanvasRef} />}
+              {page && (
+                <canvas
+                  className={classes.pageCanvas}
+                  id={`primary-canvas-${pageNumber}`}
+                  ref={primaryCanvasRef}
+                  style={{ width: primaryCSSWidth, height: primaryCSSHeight }}
+                />
+              )}
             </div>
           </div>
 
@@ -335,3 +364,5 @@ export const ComparePageSideBySide: React.FC<ComparePageSideBySideProps> = ({
     </div>
   );
 };
+
+export const ComparePageSideBySide = memo(ComparePageSideBySideComponent);

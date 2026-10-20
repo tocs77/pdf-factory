@@ -12,7 +12,7 @@ import { ZoomAreaLayer } from '../ZoomAreaLayer/ZoomAreaLayer';
 
 interface PageLayersProps {
   currentDrawingPage: number;
-  currentPage: number;
+  distanceToCurrent: number;
   drawingMode: DrawingMode;
   drawings: Drawing[];
   mobile: boolean;
@@ -30,7 +30,7 @@ export const PageLayers = (props: PageLayersProps) => {
   const {
     drawingMode,
     currentDrawingPage,
-    currentPage,
+    distanceToCurrent,
     viewport,
     mobile,
     onDrawingCreated,
@@ -49,8 +49,7 @@ export const PageLayers = (props: PageLayersProps) => {
       return currentDrawingPage === pageNumber;
     }
     // If no currentDrawingPage, only render for current page ± 3 pages
-    const pageDiff = Math.abs(pageNumber - currentPage);
-    return pageDiff <= 3;
+    return distanceToCurrent <= 3;
   };
 
   return (

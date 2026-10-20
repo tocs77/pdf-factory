@@ -1,5 +1,5 @@
 import type { PDFPageProxy } from 'pdfjs-dist';
-import { useContext, useEffect, useRef } from 'react';
+import { useCallback, useContext, useEffect, useRef } from 'react';
 
 import { ViewerContext } from '../../model/context/viewerContext';
 import type { Drawing } from '../../model/types/Drawings';
@@ -35,7 +35,7 @@ export const Page = (props: PageProps) => {
   } = props;
 
   const { state, dispatch } = useContext(ViewerContext);
-  const { currentPage, pageRotations } = state;
+  const { currentPage, pageRotations, scale, drawingMode, currentDrawingPage, isPinchZooming, isWheelZooming } = state;
 
   // Ref to track whether this is the current visible page to avoid infinite rerenders
   const isCurrentlyVisibleRef = useRef(false);
@@ -44,6 +44,14 @@ export const Page = (props: PageProps) => {
   const prevRotationRef = useRef(pageRotations[pageNumber] || 0);
   const rotationChangedRef = useRef(false);
   const rotationStabilizationTimerRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Derived primitive props — memoized children only re-render when the values
+  // they actually use change (e.g. a distant page doesn't care that
+  // currentPage moved from 10 to 11)
+  const rotation = pageRotations[pageNumber] || 0;
+  const isZooming = isPinchZooming || isWheelZooming;
+  const isSelected = currentPage === pageNumber;
+  const distanceToCurrent = Math.abs(currentPage - pageNumber);
 
   // Update rotation tracking
   useEffect(() => {
@@ -74,37 +82,50 @@ export const Page = (props: PageProps) => {
   }, [pageNumber, pageRotations]);
 
   // Internal handler for when a page becomes visible
-  const handlePageBecameVisible = (visiblePageNumber: number) => {
-    // Don't update current page if this page has recently had its rotation changed
-    if (visiblePageNumber === pageNumber && rotationChangedRef.current) {
-      return;
-    }
+  const handlePageBecameVisible = useCallback(
+    (visiblePageNumber: number) => {
+      // Don't update current page if this page has recently had its rotation changed
+      if (visiblePageNumber === pageNumber && rotationChangedRef.current) {
+        return;
+      }
 
-    // If another page becomes visible after a page rotation, ignore it for a brief period
-    // This prevents the wrong page from becoming the current page during rotation layout changes
-    const isAnyPageRotating = Object.keys(pageRotations).some((key) => {
-      const pageNum = Number.parseInt(key, 10);
-      return pageNum !== pageNumber && pageRotations[pageNum] !== prevRotationRef.current;
-    });
+      // If another page becomes visible after a page rotation, ignore it for a brief period
+      // This prevents the wrong page from becoming the current page during rotation layout changes
+      const isAnyPageRotating = Object.keys(pageRotations).some((key) => {
+        const pageNum = Number.parseInt(key, 10);
+        return pageNum !== pageNumber && pageRotations[pageNum] !== prevRotationRef.current;
+      });
 
-    if (isAnyPageRotating) {
-      return;
-    }
+      if (isAnyPageRotating) {
+        return;
+      }
 
-    // Only update context if this page isn't already the current page
-    // This prevents infinite rerenders
-    if (visiblePageNumber === pageNumber && !isCurrentlyVisibleRef.current) {
-      isCurrentlyVisibleRef.current = true;
-      dispatch({ type: 'setCurrentPage', payload: visiblePageNumber });
-    } else if (visiblePageNumber !== pageNumber && isCurrentlyVisibleRef.current) {
-      isCurrentlyVisibleRef.current = false;
-    }
-  };
+      // Only update context if this page isn't already the current page
+      // This prevents infinite rerenders
+      if (visiblePageNumber === pageNumber && !isCurrentlyVisibleRef.current) {
+        isCurrentlyVisibleRef.current = true;
+        dispatch({ type: 'setCurrentPage', payload: visiblePageNumber });
+      } else if (visiblePageNumber !== pageNumber && isCurrentlyVisibleRef.current) {
+        isCurrentlyVisibleRef.current = false;
+      }
+    },
+    [pageNumber, pageRotations, dispatch],
+  );
 
   // Reset visibility status when currentPage changes externally
   useEffect(() => {
     isCurrentlyVisibleRef.current = currentPage === pageNumber;
   }, [currentPage, pageNumber]);
+
+  // Stabilize callback props — callers may pass fresh function identities each
+  // render, which would defeat memoization on the page components
+  const drawingCreatedRef = useRef(drawingCreated);
+  drawingCreatedRef.current = drawingCreated;
+  const stableDrawingCreated = useCallback((drawing: Omit<Drawing, 'id'>) => drawingCreatedRef.current(drawing), []);
+
+  const onDrawingClickedRef = useRef(onDrawingClicked);
+  onDrawingClickedRef.current = onDrawingClicked;
+  const stableOnDrawingClicked = useCallback((id: string) => onDrawingClickedRef.current?.(id), []);
 
   const pageKey = `page-${pageNumber}`;
   const pageId = `pdf-page-${pageNumber}`;
@@ -116,10 +137,13 @@ export const Page = (props: PageProps) => {
         className={className}
         comparePage={comparePage}
         id={pageId}
+        isZooming={isZooming}
         key={pageKey}
         onBecameVisible={handlePageBecameVisible}
         page={page}
         pageNumber={pageNumber}
+        rotation={rotation}
+        scale={scale}
       />
     );
   }
@@ -132,11 +156,14 @@ export const Page = (props: PageProps) => {
         comparePage={comparePage}
         comparisonColor='#0000FF'
         id={pageId}
+        isZooming={isZooming}
         key={pageKey}
         mainColor='#FF0000'
         onBecameVisible={handlePageBecameVisible}
         page={page}
         pageNumber={pageNumber}
+        rotation={rotation}
+        scale={scale}
       />
     );
   }
@@ -145,17 +172,23 @@ export const Page = (props: PageProps) => {
   return (
     <ViewPage
       className={className}
-      drawings={drawings.filter((d) => d.pageNumber === pageNumber)}
+      currentDrawingPage={currentDrawingPage}
+      distanceToCurrent={distanceToCurrent}
+      drawingMode={drawingMode}
+      drawings={drawings}
       id={pageId}
+      isSelected={isSelected}
+      isZooming={isZooming}
       key={pageKey}
       mobile={mobile}
       onBecameVisible={handlePageBecameVisible}
-      onDrawingClicked={onDrawingClicked}
-      onDrawingCreated={drawingCreated}
+      onDrawingClicked={stableOnDrawingClicked}
+      onDrawingCreated={stableDrawingCreated}
       page={page}
       pageNumber={pageNumber}
+      rotation={rotation}
+      scale={scale}
       scrollContainerRef={scrollContainerRef}
-      selectedPage={currentPage}
     />
   );
 };

@@ -24,6 +24,10 @@ export const ViewerProvider: React.FC<ViewerProviderProps> = ({ children, initia
 
   const [state, dispatch] = useReducer(viewerReducer, customInitialState);
 
+  // Memoize the context value — a fresh {state, dispatch} object each render
+  // would re-render every consumer even when state hasn't changed
+  const contextValue = useMemo(() => ({ state, dispatch }), [state]);
+
   // Track previous drawing menu position to avoid unnecessary saves
   const prevDrawingMenuPositionRef = useRef(state.drawingMenuPosition);
 
@@ -39,5 +43,5 @@ export const ViewerProvider: React.FC<ViewerProviderProps> = ({ children, initia
     }
   }, [state]);
 
-  return <ViewerContext.Provider value={{ state, dispatch }}>{children}</ViewerContext.Provider>;
+  return <ViewerContext.Provider value={contextValue}>{children}</ViewerContext.Provider>;
 };

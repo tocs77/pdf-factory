@@ -1,8 +1,8 @@
 import type { PDFPageProxy } from 'pdfjs-dist';
-import { useContext, useEffect, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 
-import { ViewerContext } from '../../model/context/viewerContext';
 import type { Drawing } from '../../model/types/Drawings';
+import type { DrawingMode } from '../../model/types/viewerSchema';
 import { classNames } from '../../utils/classNames';
 import { normalizeCoordinatesToZeroRotation } from '../../utils/rotationUtils';
 import { useDragDetection } from './hooks/useDragDetection';
@@ -13,22 +13,31 @@ import { findDrawingAt } from './utils/drawingHitTest';
 
 import classes from './ViewPage.module.scss';
 
-// Page component for rendering a single PDF page
+// Page component for rendering a single PDF page.
+// Receives only primitive props derived in Page, so memoization filters out
+// context changes this page doesn't care about (e.g. currentPage moving far
+// away, drawing menu position).
 interface ViewPageProps {
   className?: string;
+  currentDrawingPage: number;
+  distanceToCurrent: number;
+  drawingMode: DrawingMode;
   drawings: Drawing[];
   id: string;
+  isSelected: boolean;
+  isZooming: boolean;
   mobile: boolean;
   onBecameVisible?: (pageNumber: number) => void;
   onDrawingClicked?: (id: string) => void;
   onDrawingCreated: (drawing: Omit<Drawing, 'id'>) => void;
   page: PDFPageProxy;
   pageNumber: number;
+  rotation: number;
+  scale: number;
   scrollContainerRef?: React.RefObject<HTMLDivElement>;
-  selectedPage: number; // current selected page from parent
 }
 
-export const ViewPage = (props: ViewPageProps) => {
+const ViewPageComponent = (props: ViewPageProps) => {
   const {
     page,
     pageNumber,
@@ -38,28 +47,29 @@ export const ViewPage = (props: ViewPageProps) => {
     onDrawingCreated,
     onBecameVisible,
     onDrawingClicked,
-    selectedPage,
+    isSelected,
+    distanceToCurrent,
+    isZooming,
+    currentDrawingPage,
+    drawingMode,
+    rotation,
+    scale,
     mobile,
     scrollContainerRef,
   } = props;
-  const { state } = useContext(ViewerContext);
-  const { drawingMode, pageRotations, scale, currentDrawingPage, isPinchZooming, isWheelZooming, currentPage } = state;
 
   const pageRef = useRef<HTMLDivElement>(null);
 
-  // Get the rotation angle for this page
-  const rotation = pageRotations[pageNumber] || 0;
-
   const { containerRef, inView, isCentered } = usePageVisibility({ pageNumber, scrollContainerRef });
   const { canvasRef, canvasWrapperRef, viewport, hasRendered, pageWidth, pageHeight } = usePageCanvasRender({
+    distanceToCurrent,
     inView,
-    isPinchZooming,
-    isWheelZooming,
+    isSelected,
+    isZooming,
     page,
     pageNumber,
     rotation,
     scale,
-    selectedPage,
   });
   const { isDraggingRef, handleMouseDown } = useDragDetection({ drawingMode });
 
@@ -147,7 +157,7 @@ export const ViewPage = (props: ViewPageProps) => {
 
           <PageLayers
             currentDrawingPage={currentDrawingPage}
-            currentPage={currentPage}
+            distanceToCurrent={distanceToCurrent}
             drawingMode={drawingMode}
             drawings={drawings}
             mobile={mobile}
@@ -164,3 +174,5 @@ export const ViewPage = (props: ViewPageProps) => {
     </div>
   );
 };
+
+export const ViewPage = memo(ViewPageComponent);

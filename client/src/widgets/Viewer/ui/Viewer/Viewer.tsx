@@ -1,6 +1,6 @@
-import { getDocument, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist';
+import { getDocument, type PDFDocumentLoadingTask, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist';
 import type { DocumentInitParameters } from 'pdfjs-dist/types/src/display/api';
-import { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 
 import { useDragToScroll } from '../../hooks/useDragToScroll';
 import { useScrollToDraw } from '../../hooks/useScrollToDraw';
@@ -39,6 +39,9 @@ interface PdfViewerProps {
 
 // Type for page override mapping
 type PageOverrides = Record<number, number>;
+
+// Shared empty array so pages without drawings get a stable prop identity
+const EMPTY_DRAWINGS: Drawing[] = [];
 
 // pdfjs-dist assets (wasm decoders, cmaps, standard fonts, icc profiles) are
 // served from `<base>/pdfjs/` by the pdfjsAssets vite plugin.
@@ -98,6 +101,21 @@ const PdfViewerInternal = forwardRef<PdfViewerRef, PdfViewerProps>((props, ref) 
 
   // State for comparison page overrides
   const [pageOverrides, setPageOverrides] = useState<PageOverrides>({});
+
+  // Group drawings by page once — a per-page filter inside render would create
+  // a new array every pass and defeat memoization on Page children
+  const drawingsByPage = useMemo(() => {
+    const map = new Map<number, Drawing[]>();
+    for (const drawing of drawings) {
+      const existing = map.get(drawing.pageNumber);
+      if (existing) {
+        existing.push(drawing);
+      } else {
+        map.set(drawing.pageNumber, [drawing]);
+      }
+    }
+    return map;
+  }, [drawings]);
 
   // Track when the PDF is fully loaded and rendered
   const [pdfRendered, setPdfRendered] = useState(false);
@@ -238,39 +256,6 @@ const PdfViewerInternal = forwardRef<PdfViewerRef, PdfViewerProps>((props, ref) 
     scrollToDraw,
   }));
 
-  // Load PDF document
-  const loadPdf = useCallback(async (pdfUrl: string): Promise<PDFDocumentProxy | null> => {
-    if (!pdfUrl) return null;
-    try {
-      const loadingTask = getDocument(createDocumentParams(pdfUrl));
-      return await loadingTask.promise;
-    } catch (err) {
-      console.error('Error loading PDF:', err);
-      setError('Не удалось загрузить PDF. Пожалуйста, проверьте URL и попробуйте снова.');
-      setIsLoading(false);
-      return null;
-    }
-  }, []); // No dependencies needed for stable setters
-
-  // Load compare PDF document - only called when compare mode is enabled
-  const loadComparePdf = useCallback(
-    async (comparePdfUrl: string): Promise<PDFDocumentProxy | null> => {
-      if (!compareMode || !comparePdfUrl) {
-        return null;
-      }
-
-      try {
-        const loadingTask = getDocument(createDocumentParams(comparePdfUrl));
-        return await loadingTask.promise;
-      } catch (err) {
-        console.error('Error loading comparison PDF:', err);
-        setError('Не удалось загрузить PDF для сравнения. Пожалуйста, проверьте URL и попробуйте снова.');
-        return null;
-      }
-    },
-    [compareMode],
-  );
-
   // Load all pages from a PDF document
   const loadPages = useCallback(
     async (document: PDFDocumentProxy | null): Promise<PDFPageProxy[]> => {
@@ -308,8 +293,16 @@ const PdfViewerInternal = forwardRef<PdfViewerRef, PdfViewerProps>((props, ref) 
     [dispatch],
   ); // Add dispatch dependency
 
+  // Track loading tasks so documents + workers can be destroyed on
+  // url change / unmount, and stale loads can't clobber newer ones
+  const loadGenRef = useRef(0);
+  const loadingTaskRef = useRef<PDFDocumentLoadingTask | null>(null);
+  const compareLoadingTaskRef = useRef<PDFDocumentLoadingTask | null>(null);
+
   // Effect for loading the main PDF
   useEffect(() => {
+    const gen = ++loadGenRef.current;
+
     const initPdf = async () => {
       setIsLoading(true);
       setError(null);
@@ -317,41 +310,73 @@ const PdfViewerInternal = forwardRef<PdfViewerRef, PdfViewerProps>((props, ref) 
       setPageOverrides({});
       // Reset restore flag when URL changes
       hasRestoredPageRef.current = false;
-      const pdf = await loadPdf(url);
-      setPdfRef(pdf);
 
-      // Load compare PDF if URL is provided
-      if (compareUrl) {
-        const comparePdf = await loadComparePdf(compareUrl);
-        setComparePdfRef(comparePdf);
-      } else {
-        setComparePdfRef(null);
-        setComparePages([]);
+      try {
+        const task = getDocument(createDocumentParams(url));
+        loadingTaskRef.current = task;
+        const pdf = await task.promise;
+        // A newer load superseded this one — free the document immediately
+        if (gen !== loadGenRef.current) {
+          task.destroy();
+          return;
+        }
+        setPdfRef(pdf);
+
+        // Load compare PDF if URL is provided (eagerly — it only renders
+        // when a compare mode is active, and avoids reloading the main
+        // document when the compare mode toggles)
+        if (compareUrl) {
+          const compareTask = getDocument(createDocumentParams(compareUrl));
+          compareLoadingTaskRef.current = compareTask;
+          const comparePdf = await compareTask.promise;
+          if (gen !== loadGenRef.current) {
+            compareTask.destroy();
+            return;
+          }
+          setComparePdfRef(comparePdf);
+        } else {
+          setComparePdfRef(null);
+          setComparePages([]);
+        }
+
+        setIsLoading(false);
+      } catch (err) {
+        if (gen !== loadGenRef.current) return;
+        console.error('Error loading PDF:', err);
+        setError('Не удалось загрузить PDF. Пожалуйста, проверьте URL и попробуйте снова.');
+        setIsLoading(false);
       }
-
-      setIsLoading(false);
     };
 
     initPdf();
-  }, [url, compareUrl, loadPdf, loadComparePdf]);
 
-  // Effect for loading PDF pages
+    return () => {
+      // Destroy the loading tasks (this also destroys the resolved document
+      // and its worker) — parsed document memory was previously leaked on
+      // every url/compareUrl change and unmount
+      loadingTaskRef.current?.destroy();
+      loadingTaskRef.current = null;
+      compareLoadingTaskRef.current?.destroy();
+      compareLoadingTaskRef.current = null;
+      setPdfRef(null);
+      setComparePdfRef(null);
+    };
+  }, [url, compareUrl]);
+
+  // Effect for loading PDF pages — guarded so a stale page list can't land
+  // after the document has been swapped out
+  const pagesGenRef = useRef(0);
   useEffect(() => {
-    const initPages = async () => {
-      if (pdfRef) {
-        const loadedPages = await loadPages(pdfRef);
-        setPages(loadedPages);
-      } else {
-        setPages([]);
-      }
+    const gen = ++pagesGenRef.current;
 
-      // Load compare pages if compare PDF ref exists
-      if (comparePdfRef) {
-        const loadedComparePages = await loadPages(comparePdfRef);
-        setComparePages(loadedComparePages);
-      } else {
-        setComparePages([]);
-      }
+    const initPages = async () => {
+      const loadedPages = pdfRef ? await loadPages(pdfRef) : [];
+      const loadedComparePages = comparePdfRef ? await loadPages(comparePdfRef) : [];
+
+      if (gen !== pagesGenRef.current) return;
+
+      setPages(loadedPages);
+      setComparePages(loadedComparePages);
     };
 
     initPages();
@@ -423,7 +448,7 @@ const PdfViewerInternal = forwardRef<PdfViewerRef, PdfViewerProps>((props, ref) 
           compareMode={state.compareMode}
           comparePage={comparePageObject}
           drawingCreated={drawingCreated}
-          drawings={drawings}
+          drawings={drawingsByPage.get(pageNumber) ?? EMPTY_DRAWINGS}
           key={`page-${pageNumber}`}
           mobile={isMobile}
           onDrawingClicked={onDrawingClicked}

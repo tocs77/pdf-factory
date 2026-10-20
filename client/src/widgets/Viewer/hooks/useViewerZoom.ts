@@ -123,12 +123,23 @@ export const useViewerZoom = ({ scale, dispatch, containerRef, zoomWithCtrl, pin
     container.scrollTop = anchor.scrollTop * ratio + anchor.relY * (ratio - 1);
   }, [scale, containerRef]);
 
-  // Wheel zoom — continuous, proportional to deltaY, anchored to the cursor
+  // Wheel zoom — continuous, proportional to deltaY, anchored to the cursor.
+  // Attached to document (capture) rather than the container directly: the
+  // container only mounts after the PDF loads, so a mount-time effect would
+  // find containerRef.current === null and never attach. Events are still
+  // scoped — the handler ignores wheel events whose target is outside the
+  // viewer container.
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return;
-
     const handleWheel = (e: WheelEvent) => {
+      const container = containerRef.current;
+
+      // Outside the viewer: still suppress Ctrl+wheel browser zoom while the
+      // viewer is mounted, but leave regular wheel scrolling untouched
+      if (!container?.contains(e.target as Node)) {
+        if (e.ctrlKey) e.preventDefault();
+        return;
+      }
+
       const shouldZoom = zoomWithCtrlRef.current ? e.ctrlKey : true;
       if (!shouldZoom) return;
 
@@ -158,20 +169,10 @@ export const useViewerZoom = ({ scale, dispatch, containerRef, zoomWithCtrl, pin
       zoomTo(base * Math.exp(-deltaY * WHEEL_ZOOM_SPEED), e.clientX, e.clientY);
     };
 
-    container.addEventListener('wheel', handleWheel, { passive: false });
-
-    // Keep suppressing browser zoom for Ctrl+wheel outside the container,
-    // without eating regular wheel events app-wide
-    const preventBrowserZoom = (e: WheelEvent) => {
-      if (!e.ctrlKey) return;
-      if (container.contains(e.target as Node)) return;
-      e.preventDefault();
-    };
-    document.addEventListener('wheel', preventBrowserZoom, { passive: false, capture: true });
+    document.addEventListener('wheel', handleWheel, { passive: false, capture: true });
 
     return () => {
-      container.removeEventListener('wheel', handleWheel);
-      document.removeEventListener('wheel', preventBrowserZoom, { capture: true });
+      document.removeEventListener('wheel', handleWheel, { capture: true });
     };
   }, [containerRef, dispatch, zoomTo]);
 

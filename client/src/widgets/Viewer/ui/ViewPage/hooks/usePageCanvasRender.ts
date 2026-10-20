@@ -4,14 +4,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getMaxCanvasSize, getOptimalPixelRatio } from '../../../utils/canvasUtils';
 
 interface UsePageCanvasRenderProps {
+  distanceToCurrent: number;
   inView: boolean;
-  isPinchZooming: boolean;
-  isWheelZooming: boolean;
+  isSelected: boolean;
+  isZooming: boolean;
   page: PDFPageProxy;
   pageNumber: number;
   rotation: number;
   scale: number;
-  selectedPage: number;
 }
 
 // Owns the canvas backing store, render task management, scale-threshold
@@ -23,7 +23,7 @@ interface UsePageCanvasRenderProps {
 // suppressed during zoom gestures — the browser CSS-stretches the existing
 // bitmap in the meantime.
 export const usePageCanvasRender = (props: UsePageCanvasRenderProps) => {
-  const { page, pageNumber, scale, rotation, selectedPage, inView, isPinchZooming, isWheelZooming } = props;
+  const { page, pageNumber, scale, rotation, isSelected, distanceToCurrent, inView, isZooming } = props;
 
   const canvasRef = useRef<HTMLCanvasElement>(null!);
   const canvasWrapperRef = useRef<HTMLDivElement>(null);
@@ -182,16 +182,15 @@ export const usePageCanvasRender = (props: UsePageCanvasRenderProps) => {
     // 1. It's visible, OR
     // 2. It's the selected page, OR
     // 3. It's adjacent to the selected page (with a 1-page buffer)
-    const isAdjacent = Math.abs(pageNumber - selectedPage) <= 1;
-    const shouldRenderNow = inView || pageNumber === selectedPage || isAdjacent;
+    const isAdjacent = distanceToCurrent <= 1;
+    const shouldRenderNow = inView || isSelected || isAdjacent;
 
     if (!shouldRenderNow) {
       return;
     }
 
-    const isZooming = isPinchZooming || isWheelZooming;
     const rotationChanged = rotation !== renderedRotationRef.current;
-    const isCurrentPage = pageNumber === selectedPage;
+    const isCurrentPage = isSelected;
 
     // Full render is needed only when:
     // 1. The canvas has no bitmap yet, OR
@@ -208,7 +207,7 @@ export const usePageCanvasRender = (props: UsePageCanvasRenderProps) => {
     if (needsRender) {
       renderPageAtCurrentScale();
     }
-  }, [page, rotation, scale, pageNumber, selectedPage, inView, hasRendered, isPinchZooming, isWheelZooming]);
+  }, [page, rotation, scale, pageNumber, isSelected, distanceToCurrent, inView, hasRendered, isZooming]);
 
   // Re-render when rotation changes
   useEffect(() => {
@@ -221,7 +220,7 @@ export const usePageCanvasRender = (props: UsePageCanvasRenderProps) => {
       // Set a timer to re-center this page after rotation is applied
       // This ensures the page stays as the current page even after layout changes
       setTimeout(() => {
-        if (pageNumber === selectedPage) {
+        if (isSelected) {
           const pageElement = document.getElementById(`pdf-page-${pageNumber}`);
           if (pageElement) {
             pageElement.scrollIntoView({ behavior: 'auto', block: 'center' });
@@ -229,7 +228,7 @@ export const usePageCanvasRender = (props: UsePageCanvasRenderProps) => {
         }
       }, 300);
     }
-  }, [pageNumber, rotation, selectedPage]);
+  }, [pageNumber, rotation, isSelected]);
 
   // Cleanup render task on unmount or when page changes
   useEffect(() => {
