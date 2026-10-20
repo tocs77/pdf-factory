@@ -1,7 +1,8 @@
 import type { PDFPageProxy, RenderTask } from 'pdfjs-dist';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { getMaxCanvasSize, getOptimalPixelRatio } from '../../../utils/canvasUtils';
+import { enqueueRender, markRendered, RenderPriority, registerEvictor, unregisterPage } from '../../../utils/renderQueue';
 
 interface UsePageCanvasRenderProps {
   distanceToCurrent: number;
@@ -30,6 +31,16 @@ export const usePageCanvasRender = (props: UsePageCanvasRenderProps) => {
   const [hasRendered, setHasRendered] = useState(false);
   const currentRenderTaskRef = useRef<RenderTask | null>(null);
 
+  // Stable identity in the shared render queue / LRU registry
+  const queueKeyRef = useRef(Symbol(`pdf-page-${pageNumber}`));
+
+  // Latest visibility flags for the evictor (eviction is triggered by OTHER
+  // pages completing renders, so it can't rely on effect deps)
+  const inViewRef = useRef(inView);
+  const isSelectedRef = useRef(isSelected);
+  inViewRef.current = inView;
+  isSelectedRef.current = isSelected;
+
   // Monotonic render generation — a stale/cancelled render can never clear
   // the flag of a newer in-flight render
   const renderGenRef = useRef(0);
@@ -56,8 +67,9 @@ export const usePageCanvasRender = (props: UsePageCanvasRenderProps) => {
   const pageWidth = Math.floor(viewport.width);
   const pageHeight = Math.floor(viewport.height);
 
-  // Render the PDF page at the current scale
-  const renderPageAtCurrentScale = async () => {
+  // Render the PDF page at the current scale — runs inside the shared
+  // render queue (bounded concurrency), not directly from the effect
+  const renderPageAtCurrentScale = useCallback(async () => {
     if (!page || !canvasRef.current) {
       return;
     }
@@ -166,13 +178,14 @@ export const usePageCanvasRender = (props: UsePageCanvasRenderProps) => {
       renderedRotationRef.current = rotation;
       hasBitmapRef.current = true;
       setHasRendered(true);
+      markRendered(queueKeyRef.current);
     } catch (error: any) {
       // Ignore cancellation errors — a newer render owns the state
       if (gen === renderGenRef.current && !error?.message?.includes('cancelled')) {
         // Error rendering - will be retried on next render cycle
       }
     }
-  };
+  }, [page, rotation, scale]);
 
   // Rendering and scale change handling.
   // The CSS layout size updates for every page on every commit (cheap), while
@@ -205,17 +218,29 @@ export const usePageCanvasRender = (props: UsePageCanvasRenderProps) => {
       (!isZooming && scale !== baseScaleRef.current);
 
     if (needsRender) {
-      renderPageAtCurrentScale();
+      const priority = isSelected ? RenderPriority.current : inView ? RenderPriority.visible : RenderPriority.adjacent;
+      enqueueRender(queueKeyRef.current, priority, renderPageAtCurrentScale);
     }
-  }, [page, rotation, scale, pageNumber, isSelected, distanceToCurrent, inView, hasRendered, isZooming]);
+  }, [
+    page,
+    rotation,
+    scale,
+    pageNumber,
+    isSelected,
+    distanceToCurrent,
+    inView,
+    hasRendered,
+    isZooming,
+    renderPageAtCurrentScale,
+  ]);
 
   // Re-render when rotation changes
   useEffect(() => {
     const prevRotation = renderedRotationRef.current;
 
     if (rotation !== prevRotation) {
-      // Force a re-render immediately
-      renderPageAtCurrentScale();
+      // Force a re-render immediately (current-page priority)
+      enqueueRender(queueKeyRef.current, RenderPriority.current, renderPageAtCurrentScale);
 
       // Set a timer to re-center this page after rotation is applied
       // This ensures the page stays as the current page even after layout changes
@@ -228,7 +253,40 @@ export const usePageCanvasRender = (props: UsePageCanvasRenderProps) => {
         }
       }, 300);
     }
-  }, [pageNumber, rotation, isSelected]);
+  }, [pageNumber, rotation, isSelected, renderPageAtCurrentScale]);
+
+  // LRU eviction — when the shared rendered-page cap is exceeded, free this
+  // page's canvas backing store (DOM node + CSS size stay, so scroll metrics
+  // are unaffected). Refuse while the page is visible or selected.
+  useEffect(() => {
+    registerEvictor(queueKeyRef.current, () => {
+      if (inViewRef.current || isSelectedRef.current) return false;
+
+      if (currentRenderTaskRef.current) {
+        try {
+          currentRenderTaskRef.current.cancel();
+        } catch (_error) {
+          // Ignore cancellation errors
+        }
+        currentRenderTaskRef.current = null;
+      }
+      // Invalidate any in-flight async continuation
+      renderGenRef.current += 1;
+
+      const canvas = canvasRef.current;
+      if (canvas && canvas.width > 0) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+      hasBitmapRef.current = false;
+      setHasRendered(false);
+      return true;
+    });
+
+    return () => {
+      unregisterPage(queueKeyRef.current);
+    };
+  }, []);
 
   // Cleanup render task on unmount or when page changes
   useEffect(() => {
