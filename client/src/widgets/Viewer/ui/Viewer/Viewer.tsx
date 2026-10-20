@@ -432,6 +432,7 @@ const PdfViewerInternal = forwardRef<PdfViewerRef, PdfViewerProps>((props, ref) 
           onDrawingClicked={onDrawingClicked}
           page={page}
           pageNumber={pageNumber}
+          scrollContainerRef={pdfContainerRef}
         />
       );
     });

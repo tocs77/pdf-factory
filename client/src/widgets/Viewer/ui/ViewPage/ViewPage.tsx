@@ -24,12 +24,24 @@ interface ViewPageProps {
   onDrawingCreated: (drawing: Omit<Drawing, 'id'>) => void;
   page: PDFPageProxy;
   pageNumber: number;
+  scrollContainerRef?: React.RefObject<HTMLDivElement>;
   selectedPage: number; // current selected page from parent
 }
 
 export const ViewPage = (props: ViewPageProps) => {
-  const { page, pageNumber, id, className, drawings, onDrawingCreated, onBecameVisible, onDrawingClicked, selectedPage, mobile } =
-    props;
+  const {
+    page,
+    pageNumber,
+    id,
+    className,
+    drawings,
+    onDrawingCreated,
+    onBecameVisible,
+    onDrawingClicked,
+    selectedPage,
+    mobile,
+    scrollContainerRef,
+  } = props;
   const { state } = useContext(ViewerContext);
   const { drawingMode, pageRotations, scale, currentDrawingPage, isPinchZooming, isWheelZooming, currentPage } = state;
 
@@ -38,7 +50,7 @@ export const ViewPage = (props: ViewPageProps) => {
   // Get the rotation angle for this page
   const rotation = pageRotations[pageNumber] || 0;
 
-  const { containerRef, inView, isCentered } = usePageVisibility({ pageNumber, scale });
+  const { containerRef, inView, isCentered } = usePageVisibility({ pageNumber, scrollContainerRef });
   const { canvasRef, canvasWrapperRef, viewport, hasRendered, pageWidth, pageHeight } = usePageCanvasRender({
     inView,
     isPinchZooming,

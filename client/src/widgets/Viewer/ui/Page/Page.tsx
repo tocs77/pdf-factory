@@ -17,6 +17,7 @@ interface PageProps {
   onDrawingClicked?: (id: string) => void;
   page: PDFPageProxy;
   pageNumber: number;
+  scrollContainerRef?: React.RefObject<HTMLDivElement>;
 }
 
 export const Page = (props: PageProps) => {
@@ -30,6 +31,7 @@ export const Page = (props: PageProps) => {
     onDrawingClicked,
     className,
     mobile,
+    scrollContainerRef,
   } = props;
 
   const { state, dispatch } = useContext(ViewerContext);
@@ -152,6 +154,7 @@ export const Page = (props: PageProps) => {
       onDrawingCreated={drawingCreated}
       page={page}
       pageNumber={pageNumber}
+      scrollContainerRef={scrollContainerRef}
       selectedPage={currentPage}
     />
   );
