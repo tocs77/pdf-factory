@@ -1,3 +1,4 @@
+import { usePinch } from '@use-gesture/react';
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
 import type { Action } from '../model/types/viewerSchema';
@@ -27,6 +28,7 @@ interface ZoomAnchor {
 interface UseViewerZoomProps {
   containerRef: React.RefObject<HTMLDivElement>;
   dispatch: React.Dispatch<Action>;
+  pinchEnabled: boolean;
   scale: number;
   zoomWithCtrl: boolean;
 }
@@ -40,7 +42,7 @@ interface UseViewerZoomProps {
  * scale, the anchored scroll position is restored with pure math in a
  * useLayoutEffect before paint — no DOM measuring, no double-rAF races.
  */
-export const useViewerZoom = ({ scale, dispatch, containerRef, zoomWithCtrl }: UseViewerZoomProps) => {
+export const useViewerZoom = ({ scale, dispatch, containerRef, zoomWithCtrl, pinchEnabled }: UseViewerZoomProps) => {
   // Track committed scale without recreating listeners
   const scaleRef = useRef(scale);
   useEffect(() => {
@@ -57,7 +59,13 @@ export const useViewerZoom = ({ scale, dispatch, containerRef, zoomWithCtrl }: U
   const rafIdRef = useRef<number | null>(null);
 
   const isWheelZoomingRef = useRef(false);
+  const isPinchZoomingRef = useRef(false);
   const settleTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const pinchEnabledRef = useRef(pinchEnabled);
+  useEffect(() => {
+    pinchEnabledRef.current = pinchEnabled;
+  }, [pinchEnabled]);
 
   // Programmatic entry point shared by wheel, keyboard, pinch and toolbar.
   // clientX/clientY default to the container center when omitted.
@@ -203,6 +211,41 @@ export const useViewerZoom = ({ scale, dispatch, containerRef, zoomWithCtrl }: U
     };
   }, [zoomTo]);
 
+  // Pinch zoom — same continuous model. Each move dispatches a scale anchored
+  // to the midpoint between fingers; the re-render happens on gesture end.
+  const pinchBind = usePinch(
+    ({ offset: [scaleOffset], origin, event, first, last, memo }) => {
+      if (!pinchEnabledRef.current || !containerRef.current) return memo;
+      if (event) {
+        event.preventDefault();
+      }
+
+      // scaleOffset is relative to the gesture start (1.0 initially) —
+      // remember the effective scale at that moment to get absolute targets
+      const m = memo ?? { initialScale: pendingScaleRef.current ?? scaleRef.current };
+
+      if (first && !isPinchZoomingRef.current) {
+        isPinchZoomingRef.current = true;
+        dispatch({ type: 'setIsPinchZooming', payload: true });
+      }
+
+      zoomTo(m.initialScale * scaleOffset, origin[0], origin[1]);
+
+      if (last) {
+        isPinchZoomingRef.current = false;
+        dispatch({ type: 'setIsPinchZooming', payload: false });
+      }
+
+      return m;
+    },
+    {
+      scaleBounds: { min: MIN_ZOOM_SCALE, max: MAX_ZOOM_SCALE },
+      rubberband: true,
+      preventDefault: true,
+      enabled: pinchEnabled,
+    },
+  );
+
   // Cleanup timers on unmount
   useEffect(() => {
     return () => {
@@ -215,5 +258,5 @@ export const useViewerZoom = ({ scale, dispatch, containerRef, zoomWithCtrl }: U
     };
   }, []);
 
-  return { zoomTo };
+  return { pinchBind, zoomTo };
 };

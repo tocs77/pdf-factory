@@ -5,7 +5,6 @@ import { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, us
 import { useDragToScroll } from '../../hooks/useDragToScroll';
 import { useScrollToDraw } from '../../hooks/useScrollToDraw';
 import { useViewerZoom } from '../../hooks/useViewerZoom';
-import { useZoomToPinch } from '../../hooks/useZoomToPinch';
 import { ViewerProvider } from '../../model/context/ViewerProvider';
 import { ViewerContext } from '../../model/context/viewerContext';
 import type { Drawing } from '../../model/types/Drawings';
@@ -151,14 +150,12 @@ const PdfViewerInternal = forwardRef<PdfViewerRef, PdfViewerProps>((props, ref) 
   });
 
   // Setup zoom functionality using the custom hook
-  const { zoomTo } = useViewerZoom({ scale, dispatch, containerRef: pdfContainerRef, zoomWithCtrl });
-
-  // Setup pinch zoom functionality for mobile using the custom hook
-  const { bind: pinchBind } = useZoomToPinch({
+  const { zoomTo, pinchBind } = useViewerZoom({
     scale,
     dispatch,
     containerRef: pdfContainerRef,
-    isEnabled: isMobile && pdfRendered,
+    zoomWithCtrl,
+    pinchEnabled: isMobile && pdfRendered,
   });
 
   // Use the scrollToDraw hook
