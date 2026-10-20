@@ -178,6 +178,11 @@ const CompleteDrawings = forwardRef<HTMLCanvasElement, CompleteDrawingsProps>(({
     canvas.style.display = 'block';
   };
 
+  // Always paint with the latest props — a scheduled render would otherwise
+  // run a stale closure (e.g. a transient empty drawings array) and wipe the
+  // canvas after the prop was already restored
+  const renderCanvasRef = useRef<() => void>(() => {});
+
   // Helper to throttle renders to avoid excessive rendering
   const scheduleRender = () => {
     if (renderPendingRef.current) {
@@ -195,7 +200,7 @@ const CompleteDrawings = forwardRef<HTMLCanvasElement, CompleteDrawingsProps>(({
         lastRenderTimeRef.current = Date.now();
         // Reset the stored drawings flag to ensure we start fresh
         isRenderingStoredDrawingsRef.current = false;
-        renderCanvas();
+        renderCanvasRef.current();
       });
     }, delay);
   };
@@ -631,6 +636,8 @@ const CompleteDrawings = forwardRef<HTMLCanvasElement, CompleteDrawingsProps>(({
       });
     }
   };
+
+  renderCanvasRef.current = renderCanvas;
 
   // Set up a ResizeObserver to detect when parent dimensions change
   useEffect(() => {
