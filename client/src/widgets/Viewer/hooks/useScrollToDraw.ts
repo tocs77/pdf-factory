@@ -8,7 +8,7 @@ interface UseScrollToDrawParams {
   containerRef: RefObject<HTMLDivElement>;
   drawings: Drawing[];
   pageRotations: Record<number, number>;
-  pages: PDFPageProxy[];
+  pages: (PDFPageProxy | null)[];
   scale: number;
   selectedPage: number;
   setSelectedPage: (page: number) => void;

@@ -6,16 +6,19 @@ import type { Drawing } from '../../model/types/Drawings';
 import { ComparePageDiff } from '../ComparePageDiff/ComparePageDiff';
 import { ComparePageSideBySide } from '../ComparePageSideBySide/ComparePageSideBySide';
 import { ViewPage } from '../ViewPage/ViewPage';
+import { LazyPagePlaceholder } from './LazyPagePlaceholder';
 
 interface PageProps {
   className?: string;
   compareMode?: 'sideBySide' | 'diff' | 'none';
   comparePage?: PDFPageProxy | null;
+  defaultPageSize?: { width: number; height: number } | null;
   drawingCreated: (drawing: Omit<Drawing, 'id'>) => void;
   drawings: Drawing[];
   mobile: boolean;
   onDrawingClicked?: (id: string) => void;
-  page: PDFPageProxy;
+  onRequestPage?: (pageNumber: number) => void;
+  page: PDFPageProxy | null;
   pageNumber: number;
   scrollContainerRef?: React.RefObject<HTMLDivElement>;
 }
@@ -29,6 +32,8 @@ export const Page = (props: PageProps) => {
     drawings,
     drawingCreated,
     onDrawingClicked,
+    onRequestPage,
+    defaultPageSize = null,
     className,
     mobile,
     scrollContainerRef,
@@ -129,6 +134,28 @@ export const Page = (props: PageProps) => {
 
   const pageKey = `page-${pageNumber}`;
   const pageId = `pdf-page-${pageNumber}`;
+
+  // Page proxy not resolved yet (large-document lazy loading) — render a
+  // correctly-sized placeholder that keeps scroll metrics and currentPage
+  // tracking, and requests its proxy as it approaches the viewport
+  if (!page) {
+    return (
+      <LazyPagePlaceholder
+        className={className}
+        defaultPageSize={defaultPageSize}
+        distanceToCurrent={distanceToCurrent}
+        id={pageId}
+        isSelected={isSelected}
+        key={pageKey}
+        onBecameVisible={handlePageBecameVisible}
+        onRequestPage={onRequestPage}
+        pageNumber={pageNumber}
+        rotation={rotation}
+        scale={scale}
+        scrollContainerRef={scrollContainerRef}
+      />
+    );
+  }
 
   // Side-by-Side Compare Mode
   if (compareMode === 'sideBySide') {

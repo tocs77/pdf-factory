@@ -11,8 +11,9 @@ interface ThumbnailsMenuProps {
   currentPage: number;
   onComparePageChange?: (pageNumber: number) => void;
   onPageChange?: (pageNumber: number) => void;
+  onRequestPage?: (pageNumber: number) => void;
   onThumbnailClick: (pageNumber: number) => void;
-  pages: PDFPageProxy[];
+  pages: (PDFPageProxy | null)[];
   totalComparePages?: number;
   totalPages?: number;
 }
@@ -27,6 +28,7 @@ export const ThumbnailsMenu = ({
   comparePage,
   totalComparePages = 0,
   onComparePageChange,
+  onRequestPage,
 }: ThumbnailsMenuProps) => {
   return (
     <div className={classes.thumbnailsContainer}>
@@ -44,6 +46,7 @@ export const ThumbnailsMenu = ({
           isSelected={currentPage === index + 1}
           key={`thumbnail-${index + 1}`}
           onClick={() => onThumbnailClick(index + 1)}
+          onRequestPage={onRequestPage}
           page={page}
           pageNumber={index + 1}
         />

@@ -43,6 +43,14 @@ type PageOverrides = Record<number, number>;
 // Shared empty array so pages without drawings get a stable prop identity
 const EMPTY_DRAWINGS: Drawing[] = [];
 
+// Documents larger than this load page proxies lazily instead of resolving
+// every PDFPageProxy up front (keeps initial load fast on huge documents)
+const LAZY_PAGES_THRESHOLD = 100;
+// Pages resolved eagerly around the current page
+const PREFETCH_RADIUS = 3;
+// Extra pages resolved during browser idle time
+const IDLE_PREFETCH_RADIUS = 10;
+
 // pdfjs-dist assets (wasm decoders, cmaps, standard fonts, icc profiles) are
 // served from `<base>/pdfjs/` by the pdfjsAssets vite plugin.
 const pdfjsAssetsBase = `${import.meta.env.BASE_URL}/pdfjs/`.replace(/\/{2,}/g, '/');
@@ -74,8 +82,11 @@ const PdfViewerInternal = forwardRef<PdfViewerRef, PdfViewerProps>((props, ref) 
 
   const [pdfRef, setPdfRef] = useState<PDFDocumentProxy | null>(null);
   const [comparePdfRef, setComparePdfRef] = useState<PDFDocumentProxy | null>(null);
-  const [pages, setPages] = useState<PDFPageProxy[]>([]);
+  const [pages, setPages] = useState<(PDFPageProxy | null)[]>([]);
   const [comparePages, setComparePages] = useState<PDFPageProxy[]>([]);
+  // Scale-1 size of the first loaded page — sizes placeholders for pages
+  // whose proxy hasn't been lazily resolved yet
+  const [defaultPageSize, setDefaultPageSize] = useState<{ width: number; height: number } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const pdfContainerRef = useRef<HTMLDivElement>(null!);
@@ -363,6 +374,57 @@ const PdfViewerInternal = forwardRef<PdfViewerRef, PdfViewerProps>((props, ref) 
     };
   }, [url, compareUrl]);
 
+  // Lazy page resolution — mirrors pdfRef so callbacks can reach the doc,
+  // tracks which page proxies are already resolved/in-flight
+  const pdfDocRef = useRef<PDFDocumentProxy | null>(null);
+  const pagesRef = useRef<(PDFPageProxy | null)[]>([]);
+  const inflightPageLoadsRef = useRef<Set<number>>(new Set());
+  useEffect(() => {
+    pagesRef.current = pages;
+  }, [pages]);
+
+  // Set the default page rotation a page reports, matching loadPages behavior
+  const applyDefaultRotation = useCallback(
+    (page: PDFPageProxy, pageNumber: number) => {
+      const defaultRotation = page.getViewport({ scale: 1 }).rotation as RotationAngle;
+      if (defaultRotation !== undefined) {
+        dispatch({ type: 'setPageRotation', payload: { pageNumber, angle: defaultRotation } });
+      }
+    },
+    [dispatch],
+  );
+
+  // Resolve a single page proxy on demand — no-op if resolved or in flight
+  const ensurePageLoaded = useCallback(
+    (pageNumber: number) => {
+      const doc = pdfDocRef.current;
+      if (!doc || pageNumber < 1 || pageNumber > doc.numPages) return;
+      if (pagesRef.current[pageNumber - 1]) return;
+      if (inflightPageLoadsRef.current.has(pageNumber)) return;
+
+      inflightPageLoadsRef.current.add(pageNumber);
+      doc
+        .getPage(pageNumber)
+        .then((page) => {
+          inflightPageLoadsRef.current.delete(pageNumber);
+          // Document was swapped while this page was resolving
+          if (pdfDocRef.current !== doc) return;
+
+          applyDefaultRotation(page, pageNumber);
+          setPages((prev) => {
+            if (prev[pageNumber - 1]) return prev;
+            const next = [...prev];
+            next[pageNumber - 1] = page;
+            return next;
+          });
+        })
+        .catch(() => {
+          inflightPageLoadsRef.current.delete(pageNumber);
+        });
+    },
+    [applyDefaultRotation],
+  );
+
   // Effect for loading PDF pages — guarded so a stale page list can't land
   // after the document has been swapped out
   const pagesGenRef = useRef(0);
@@ -370,17 +432,73 @@ const PdfViewerInternal = forwardRef<PdfViewerRef, PdfViewerProps>((props, ref) 
     const gen = ++pagesGenRef.current;
 
     const initPages = async () => {
-      const loadedPages = pdfRef ? await loadPages(pdfRef) : [];
+      pdfDocRef.current = pdfRef;
+      inflightPageLoadsRef.current.clear();
+
+      if (!pdfRef) {
+        setPages([]);
+        setDefaultPageSize(null);
+      } else if (pdfRef.numPages > LAZY_PAGES_THRESHOLD) {
+        // Large document — sparse pages, resolve proxies on demand
+        const first = await pdfRef.getPage(1);
+        if (gen !== pagesGenRef.current) return;
+
+        const firstViewport = first.getViewport({ scale: 1 });
+        setDefaultPageSize({ width: firstViewport.width, height: firstViewport.height });
+        applyDefaultRotation(first, 1);
+
+        const sparse = new Array<PDFPageProxy | null>(pdfRef.numPages).fill(null);
+        sparse[0] = first;
+        setPages(sparse);
+      } else {
+        const loadedPages = await loadPages(pdfRef);
+        if (gen !== pagesGenRef.current) return;
+
+        setDefaultPageSize(
+          loadedPages.length > 0
+            ? { width: loadedPages[0].getViewport({ scale: 1 }).width, height: loadedPages[0].getViewport({ scale: 1 }).height }
+            : null,
+        );
+        setPages(loadedPages);
+      }
+
       const loadedComparePages = comparePdfRef ? await loadPages(comparePdfRef) : [];
 
       if (gen !== pagesGenRef.current) return;
 
-      setPages(loadedPages);
       setComparePages(loadedComparePages);
     };
 
     initPages();
-  }, [pdfRef, comparePdfRef, loadPages]);
+  }, [pdfRef, comparePdfRef, loadPages, applyDefaultRotation]);
+
+  // Keep the pages around the current page resolved (large docs)
+  useEffect(() => {
+    if (pages.length <= LAZY_PAGES_THRESHOLD) return;
+    for (let n = Math.max(1, currentPage - PREFETCH_RADIUS); n <= Math.min(pages.length, currentPage + PREFETCH_RADIUS); n++) {
+      ensurePageLoaded(n);
+    }
+  }, [currentPage, pages.length, ensurePageLoaded]);
+
+  // Idle-time prefetch of a larger window around the current page
+  useEffect(() => {
+    if (pages.length <= LAZY_PAGES_THRESHOLD) return;
+
+    const requestIdle = window.requestIdleCallback?.bind(window) ?? ((cb: () => void) => window.setTimeout(cb, 200));
+    const cancelIdle = window.cancelIdleCallback?.bind(window) ?? window.clearTimeout;
+
+    const id = requestIdle(() => {
+      for (
+        let n = Math.max(1, currentPage - IDLE_PREFETCH_RADIUS);
+        n <= Math.min(pages.length, currentPage + IDLE_PREFETCH_RADIUS);
+        n++
+      ) {
+        ensurePageLoaded(n);
+      }
+    });
+
+    return () => cancelIdle(id as number);
+  }, [currentPage, pages.length, ensurePageLoaded]);
 
   const handleThumbnailClick = (pageNumber: number) => {
     handlePageChange(pageNumber);
@@ -447,11 +565,13 @@ const PdfViewerInternal = forwardRef<PdfViewerRef, PdfViewerProps>((props, ref) 
           className={classNames(classes.pageItem, { [classes.inactive]: inactiveDrawingPage })}
           compareMode={state.compareMode}
           comparePage={comparePageObject}
+          defaultPageSize={defaultPageSize}
           drawingCreated={drawingCreated}
           drawings={drawingsByPage.get(pageNumber) ?? EMPTY_DRAWINGS}
           key={`page-${pageNumber}`}
           mobile={isMobile}
           onDrawingClicked={onDrawingClicked}
+          onRequestPage={ensurePageLoaded}
           page={page}
           pageNumber={pageNumber}
           scrollContainerRef={pdfContainerRef}
@@ -488,6 +608,7 @@ const PdfViewerInternal = forwardRef<PdfViewerRef, PdfViewerProps>((props, ref) 
           currentPage={currentPage}
           onComparePageChange={handleComparePageChange}
           onPageChange={handlePageChange}
+          onRequestPage={ensurePageLoaded}
           onThumbnailClick={handleThumbnailClick}
           pages={pages}
           totalComparePages={comparePages.length}

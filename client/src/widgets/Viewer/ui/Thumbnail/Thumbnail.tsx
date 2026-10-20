@@ -7,12 +7,13 @@ import styles from './Thumbnail.module.scss';
 interface ThumbnailProps {
   isSelected: boolean;
   onClick: (pageNumber: number) => void;
-  page: PDFPageProxy;
+  onRequestPage?: (pageNumber: number) => void;
+  page: PDFPageProxy | null;
   pageNumber: number;
 }
 
 export const Thumbnail = (props: ThumbnailProps) => {
-  const { page, pageNumber, isSelected, onClick } = props;
+  const { page, pageNumber, isSelected, onClick, onRequestPage } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [isRendering, setIsRendering] = useState(false);
@@ -42,6 +43,13 @@ export const Thumbnail = (props: ThumbnailProps) => {
       }
     };
   }, []);
+
+  // Request the page proxy when a lazily-loaded thumbnail scrolls into view
+  useEffect(() => {
+    if (!page && isVisible) {
+      onRequestPage?.(pageNumber);
+    }
+  }, [page, isVisible, pageNumber, onRequestPage]);
 
   // Render thumbnail when it becomes visible
   useEffect(() => {
