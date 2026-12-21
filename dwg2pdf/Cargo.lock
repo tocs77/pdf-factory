@@ -421,6 +421,7 @@ dependencies = [
  "acadrust",
  "allsorts",
  "clap",
+ "encoding_rs",
  "printpdf",
  "ttf-parser",
 ]

@@ -20,4 +20,7 @@ printpdf = { version = "0.9.1", default-features = false, features = ["images"] 
 # subset the TTF ourselves and feed it via ParsedFont::with_glyph_data.
 allsorts = { version = "0.16", default-features = false, features = ["flate2_rust"] }
 ttf-parser = "0.25"
+# Decodes codepage byte strings in proxy-graphics legacy text records
+# (DWGCODEPAGE of the owning drawing).
+encoding_rs = "0.8"
 clap = { version = "4", features = ["derive"] }

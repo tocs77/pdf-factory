@@ -35,3 +35,5 @@ tsconfig.tsbuildinfo
 target/
 **/*.rs.bk
 *.pdb
+
+dwg2pdf/examples
