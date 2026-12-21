@@ -127,6 +127,11 @@ pub fn render_document(
             }
         }
     }
+    if std::env::var_os("DWG2PDF_DEBUG_GLYPHS").is_some() {
+        for g in scene.glyphs.iter().take(30) {
+            eprintln!("glyph font={:?} text={:?}", g.font, g.text);
+        }
+    }
     // The staged substitutes are NOT removed here: glyph runs that resolved
     // to them carry `FontSrc::Path` into the returned prims, and write_pdf
     // embeds from those files after this function returns. They are a few

@@ -557,9 +557,9 @@ pub fn write_pdf(
                     continue;
                 }
             }
-        } else if let Some(rest) = key.strip_prefix("mem:") {
-            match font_bytes.get(rest) {
-                Some(b) => (format!("embedded-font-{rest}"), b.clone()),
+        } else if key.starts_with("mem:") {
+            match font_bytes.get(key) {
+                Some(b) => (format!("embedded-font-{key}"), b.clone()),
                 None => continue,
             }
         } else {
