@@ -90,12 +90,13 @@ pub fn render_document(
     doc: &CadDocument,
     layout: Option<&str>,
     cli_font: Option<&Path>,
+    extra_font_dirs: &[PathBuf],
 ) -> Rendered {
     let space = match layout {
         None => DisplaySpace::Model,
         Some(name) => DisplaySpace::Layout(resolve_layout_name(doc, name)),
     };
-    let mut font_dirs = font_dirs(cli_font);
+    let mut font_dirs = font_dirs(cli_font, extra_font_dirs);
     // Fonts the styles name but the machine lacks: substitute a broad-
     // coverage TTF so the text is still drawn (the built-in stroke font
     // covers no Cyrillic/CJK). `.ttf` names substitute in memory; other
@@ -954,9 +955,11 @@ fn resolve_layout_name(doc: &CadDocument, name: &str) -> String {
     name.to_string()
 }
 
-/// Directories the compiler searches for SHX/TTF files named by text styles.
-fn font_dirs(cli_font: Option<&Path>) -> Vec<PathBuf> {
-    let mut dirs: Vec<PathBuf> = Vec::new();
+/// Directories the compiler searches for SHX/TTF files named by text
+/// styles: the `--font-dir` dirs first, then `--font`'s directory, then
+/// the system font dirs.
+fn font_dirs(cli_font: Option<&Path>, extra: &[PathBuf]) -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = extra.to_vec();
     if let Some(dir) = cli_font.and_then(|p| p.parent()) {
         dirs.push(dir.to_path_buf());
     }

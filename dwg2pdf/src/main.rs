@@ -70,6 +70,11 @@ struct Cli {
     /// files, and it substitutes glyph runs whose own font is missing.
     #[arg(long)]
     font: Option<PathBuf>,
+    /// Directory with font files (SHX/TTF/OTF) searched for the names the
+    /// text styles request — before --font's directory and the system font
+    /// dirs. Repeatable.
+    #[arg(long, value_name = "DIR")]
+    font_dir: Vec<PathBuf>,
     /// Print per-entity-type skip statistics.
     #[arg(short, long)]
     verbose: bool,
@@ -91,7 +96,12 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let rendered = render::render_document(&doc, cli.layout.as_deref(), cli.font.as_deref());
+    let rendered = render::render_document(
+        &doc,
+        cli.layout.as_deref(),
+        cli.font.as_deref(),
+        &cli.font_dir,
+    );
     if cli.verbose {
         let stats = &rendered.stats;
         eprintln!("dwg2pdf: {} primitives", rendered.prims.len());

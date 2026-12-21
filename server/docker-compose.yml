@@ -10,6 +10,7 @@ services:
       - ./:/app
       - ./uploads:/app/uploads
       - ./public:/app/public
+      - ./fonts:/app/fonts:ro
     depends_on:
       db:
         condition: service_healthy
@@ -17,6 +18,7 @@ services:
     environment:
       - MATCHER_URL=http://matcher:8000
       - DWG2PDF_PATH=/usr/local/bin/dwg2pdf
+      - DWG2PDF_FONT_DIR=/app/fonts
     env_file:
       - .env
 

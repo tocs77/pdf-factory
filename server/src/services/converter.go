@@ -42,8 +42,11 @@ func BinaryPath() string {
 // are overridable via DWG2PDF_PAPER / DWG2PDF_LANDSCAPE. --split is on by
 // default (DWG2PDF_SPLIT=0 disables): files holding several separate
 // чертежи get one sheet per drawing instead of everything crammed on a
-// single page. A non-zero exit returns an error carrying the tool's
-// combined output tail.
+// single page. DWG2PDF_FONT_DIR points dwg2pdf at a directory of font
+// files (the names the drawing's text styles request: .ttf, .shx, ...) —
+// searched before the system fonts; DWG2PDF_FONT names a TTF substituted
+// for style fonts that are still missing. A non-zero exit returns an
+// error carrying the tool's combined output tail.
 func ConvertToPdf(ctx context.Context, srcPath, dstPath string) error {
 	ctx, cancel := context.WithTimeout(ctx, convertTimeout)
 	defer cancel()
@@ -58,6 +61,12 @@ func ConvertToPdf(ctx context.Context, srcPath, dstPath string) error {
 	}
 	if os.Getenv("DWG2PDF_SPLIT") != "0" {
 		args = append(args, "--split")
+	}
+	if dir := os.Getenv("DWG2PDF_FONT_DIR"); dir != "" {
+		args = append(args, "--font-dir", dir)
+	}
+	if font := os.Getenv("DWG2PDF_FONT"); font != "" {
+		args = append(args, "--font", font)
 	}
 
 	cmd := exec.CommandContext(ctx, BinaryPath(), args...)
