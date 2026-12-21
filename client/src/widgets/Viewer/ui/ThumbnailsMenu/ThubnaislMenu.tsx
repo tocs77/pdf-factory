@@ -7,7 +7,7 @@ import classes from './ThumbnailsMenu.module.scss';
 
 interface ThumbnailsMenuProps {
   compareMode: 'none' | 'diff' | 'sideBySide';
-  comparePage?: number;
+  comparePage?: number | null;
   currentPage: number;
   onComparePageChange?: (pageNumber: number) => void;
   onPageChange?: (pageNumber: number) => void;

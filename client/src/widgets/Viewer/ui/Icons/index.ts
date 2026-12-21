@@ -1,3 +1,4 @@
+export { AutoMatchIcon } from './AutoMatchIcon';
 export { ChevronLeftIcon } from './ChevronLeftIcon';
 export { ChevronRightIcon } from './ChevronRightIcon';
 export { CompareDiffIcon } from './CompareDiffIcon';

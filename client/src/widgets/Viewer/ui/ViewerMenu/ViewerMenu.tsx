@@ -4,6 +4,7 @@ import { ViewerContext } from '../../model/context/viewerContext';
 import type { DrawingMode } from '../../model/types/viewerSchema';
 import { classNames } from '../../utils/classNames';
 import {
+  AutoMatchIcon,
   CompareDiffIcon,
   CompareSideBySideIcon,
   RotateCcwIcon,
@@ -21,14 +22,26 @@ interface ViewerMenuProps {
   currentPage: number;
   extendedControls?: React.ReactNode;
   hasCompare?: boolean;
+  isMatching?: boolean;
   mobile: boolean;
+  onAutoMatch?: () => void;
   onPageChange?: (pageNumber: number) => void;
   onZoom?: (newScale: number) => void;
   viewOnly?: boolean;
 }
 
 export const ViewerMenu = (props: ViewerMenuProps) => {
-  const { currentPage, onPageChange, onZoom, hasCompare, viewOnly = false, extendedControls, mobile } = props;
+  const {
+    currentPage,
+    onPageChange,
+    onZoom,
+    hasCompare,
+    onAutoMatch,
+    isMatching = false,
+    viewOnly = false,
+    extendedControls,
+    mobile,
+  } = props;
   const { state, dispatch } = useContext(ViewerContext);
   const { scale, drawingMode, showThumbnails, compareMode, zoomWithCtrl } = state;
 
@@ -304,6 +317,20 @@ export const ViewerMenu = (props: ViewerMenuProps) => {
           }
           title={compareMode === 'diff' ? 'Отключить сравнение изменений' : 'Включить сравнение изменений'}>
           <CompareDiffIcon />
+        </button>
+      ),
+    },
+    {
+      key: 'autoMatch',
+      show: hasCompare && !!onAutoMatch,
+      element: (
+        <button
+          className={classes.zoomButton}
+          disabled={isMatching}
+          key='autoMatch'
+          onClick={onAutoMatch}
+          title='Автоматически сопоставить страницы'>
+          {isMatching ? <span className={classes.buttonSpinner} /> : <AutoMatchIcon />}
         </button>
       ),
     },
