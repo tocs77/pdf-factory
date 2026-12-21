@@ -39,8 +39,11 @@ func BinaryPath() string {
 // ConvertToPdf runs dwg2pdf srcPath -> dstPath on a fixed paper sheet —
 // extents-mode pages can reach hundreds of thousands of points, too large
 // for the viewer canvas and the matcher rasterizer. Sheet and orientation
-// are overridable via DWG2PDF_PAPER / DWG2PDF_LANDSCAPE. A non-zero exit
-// returns an error carrying the tool's combined output tail.
+// are overridable via DWG2PDF_PAPER / DWG2PDF_LANDSCAPE. --split is on by
+// default (DWG2PDF_SPLIT=0 disables): files holding several separate
+// чертежи get one sheet per drawing instead of everything crammed on a
+// single page. A non-zero exit returns an error carrying the tool's
+// combined output tail.
 func ConvertToPdf(ctx context.Context, srcPath, dstPath string) error {
 	ctx, cancel := context.WithTimeout(ctx, convertTimeout)
 	defer cancel()
@@ -52,6 +55,9 @@ func ConvertToPdf(ctx context.Context, srcPath, dstPath string) error {
 	args := []string{srcPath, dstPath, "--paper", paper}
 	if os.Getenv("DWG2PDF_LANDSCAPE") != "0" {
 		args = append(args, "--landscape")
+	}
+	if os.Getenv("DWG2PDF_SPLIT") != "0" {
+		args = append(args, "--split")
 	}
 
 	cmd := exec.CommandContext(ctx, BinaryPath(), args...)
