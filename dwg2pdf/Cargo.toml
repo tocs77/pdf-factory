@@ -10,7 +10,11 @@ license = "MIT OR Apache-2.0"
 [workspace]
 
 [dependencies]
-codec = { package = "opencadcodec", git = "https://github.com/HakanSeven12/opencadcodec.git", rev = "8189f83" }
+# acadrust is the renamed opencadcodec (same codec OpenCADStudio pins at
+# e59df86c via opencaddocument 82cf1750). `render` enables its display
+# compiler: linetypes, hatch patterns, SHX/stroke text, proxy graphics,
+# raster images and viewport layout expansion — all without a GPU.
+codec = { package = "acadrust", git = "https://github.com/hakanaktt/acadrust.git", rev = "e59df86c5c8fce273220c0da0d0f6bc084d9c8e6", features = ["render"] }
 printpdf = { version = "0.9.1", default-features = false, features = ["images"] }
 # printpdf built without `text_layout` only ships a ParsedFont stub — we
 # subset the TTF ourselves and feed it via ParsedFont::with_glyph_data.

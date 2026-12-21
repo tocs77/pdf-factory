@@ -3,10 +3,11 @@
 //!   dwg2pdf in.dwg out.pdf
 //!   dwg2pdf in.dxf out.pdf --paper a3 --landscape --font C:\Windows\Fonts\arial.ttf
 //!
-//! DWG is parsed by opencadcodec (the reader OpenCADStudio uses), tessellated
-//! to 2D primitives by `render`, and written as a vector PDF by `pdf`.
+//! DWG is parsed by acadrust (the renamed opencadcodec — the reader
+//! OpenCADStudio uses), compiled to a display scene by acadrust's `render`
+//! feature (linetype dashes, hatch patterns, SHX/stroke text, proxy graphics,
+//! raster images, layout viewports), and written as a vector PDF by `pdf`.
 
-mod geom;
 mod pdf;
 mod render;
 
@@ -41,8 +42,8 @@ struct Cli {
     /// block-record name like "*Paper_Space".
     #[arg(long)]
     layout: Option<String>,
-    /// TrueType font to embed for text. Default: Helvetica for Latin text; a
-    /// system TTF is auto-embedded when text contains non-Latin glyphs.
+    /// Extra TrueType font: its directory is searched for the styles' font
+    /// files, and it substitutes glyph runs whose own font is missing.
     #[arg(long)]
     font: Option<PathBuf>,
     /// Print per-entity-type skip statistics.
@@ -66,20 +67,24 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let (prims, stats) = render::render_document(&doc, cli.layout.as_deref());
+    let rendered = render::render_document(&doc, cli.layout.as_deref(), cli.font.as_deref());
     if cli.verbose {
-        eprintln!("dwg2pdf: {} primitives, {} hidden entities", prims.len(), stats.hidden);
+        let stats = &rendered.stats;
+        eprintln!("dwg2pdf: {} primitives", rendered.prims.len());
         for (name, count) in &stats.skipped {
             eprintln!("dwg2pdf: skipped {count}× {name}");
         }
+        for (reason, count) in &stats.reasons {
+            eprintln!("dwg2pdf:   reason {count}× {reason}");
+        }
+        for (name, count) in &stats.fallbacks {
+            eprintln!("dwg2pdf: fallback {count}× {name}");
+        }
+        for name in &stats.missing_fonts {
+            eprintln!("dwg2pdf: missing font {name}");
+        }
     }
-    if let Err(e) = pdf::write_pdf(
-        &prims,
-        &cli.output,
-        paper,
-        cli.margin.max(0.0),
-        cli.font.as_deref(),
-    ) {
+    if let Err(e) = pdf::write_pdf(&rendered, &cli.output, paper, cli.margin.max(0.0)) {
         eprintln!("dwg2pdf: {e}");
         return ExitCode::from(1);
     }

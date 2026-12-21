@@ -1,674 +1,507 @@
-//! CadDocument → flat 2D primitives, ready for the PDF backend.
+//! CadDocument → flat 2D primitives via acadrust's display compiler.
 //!
-//! Covers the wireframe/annotation subset of DWG: linear curves, arcs,
-//! ellipses, splines, fills (SOLID/3DFACE/HATCH/WIPEOUT), text (TEXT/MTEXT/
-//! ATTRIB) and block expansion (INSERT — which also pulls in DIMENSION
-//! graphics via their anonymous `*D*` blocks and LEADER via its vertices).
-//! Shaded 3D content (SOLID3D/REGION/SURFACE/MESH), raster images, underlays
-//! and OLE frames are skipped and counted in [`Stats::skipped`].
+//! [`codec::render::compile`] resolves layers, colors, lineweights, linetype
+//! dashes, hatch patterns, block expansion (dimensions, tables, multileaders),
+//! SHX/stroke text, proxy graphics, raster images and layout viewports into a
+//! camera-independent [`Scene`]. This module flattens that scene into the
+//! [`Prim`]s the PDF backend draws, keeping each primitive's emission `order`
+//! so wipeouts and draw order survive the trip to paper.
 
-use codec::entities::{self, BoundaryEdge};
+use std::path::{Path, PathBuf};
+
 use codec::objects::ObjectType;
-use codec::types::{Color as AcadColor, LineWeight, Vector3};
-use codec::{CadDocument, EntityType, Layer};
-
-use crate::geom::{self, Mat2};
+use codec::render::{self, CompileOptions, DisplaySpace, GlyphRun, Scene};
+use codec::types::Vector3;
+use codec::CadDocument;
 
 /// One drawable primitive in drawing units (treated as mm on the page).
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub enum Prim {
     /// Polyline / polygon outline.
     Stroke {
         pts: Vec<[f64; 2]>,
         closed: bool,
         rgb: [u8; 3],
-        /// Pen width in millimetres.
+        /// Pen width in millimetres; 0 = hairline (one device pixel).
         width_mm: f64,
+        opacity: f32,
     },
-    /// Filled region; `rings` are closed loops filled even-odd (holes work
-    /// when a hatch carries its island loops in one entity).
-    Fill { rings: Vec<Vec<[f64; 2]>>, rgb: [u8; 3] },
-    /// One text line.
-    Text {
-        origin: [f64; 2],
-        /// Cap height in drawing units.
-        height: f64,
-        /// Baseline rotation, radians.
-        rotation: f64,
-        text: String,
+    /// Filled region; `rings` are closed loops filled non-zero. Solid
+    /// hatches arrive as triangle rings; gradient hatches carry one
+    /// averaged colour per triangle.
+    Fill {
+        rings: Vec<Vec<[f64; 2]>>,
         rgb: [u8; 3],
+        opacity: f32,
+    },
+    /// A TrueType glyph run placed by the compiler. `font` is the file it
+    /// resolved (or a caller/system fallback).
+    Text { run: GlyphRun, font: FontSrc },
+    /// A decoded raster image on a triangle fan (usually one quad). `uvs`
+    /// matches `tris` vertex-for-vertex; v = 0 is the top image row. The
+    /// RGBA channel already carries the picture's transparency.
+    Image {
+        tris: Vec<[f64; 2]>,
+        uvs: Vec<[f32; 2]>,
+        rgba: Vec<u8>,
+        width: u32,
+        height: u32,
     },
 }
 
-/// What the converter left out — reported with `--verbose`.
+/// Where the PDF backend gets a glyph run's TrueType bytes.
+#[derive(Debug, Clone)]
+pub enum FontSrc {
+    Path(PathBuf),
+    Bytes(Vec<u8>),
+}
+
+/// What the compiler left out — reported with `--verbose`.
 #[derive(Default, Debug)]
 pub struct Stats {
-    /// Entity type name → count skipped as unsupported or invisible.
+    /// Entity/display kind → count skipped.
     pub skipped: std::collections::BTreeMap<String, u32>,
-    /// Entities skipped because their layer was off/frozen/non-plottable.
-    pub hidden: u64,
+    /// Skip reason → count.
+    pub reasons: std::collections::BTreeMap<String, u32>,
+    /// Entity kinds drawn through a stand-in path.
+    pub fallbacks: std::collections::BTreeMap<String, u32>,
+    /// Font files text styles asked for that were not found.
+    pub missing_fonts: Vec<String>,
 }
 
-impl Stats {
-    fn skip(&mut self, name: &str) {
-        *self.skipped.entry(name.to_string()).or_default() += 1;
-    }
+pub struct Rendered {
+    /// Primitives in emission (draw) order — already sorted.
+    pub prims: Vec<Prim>,
+    /// Content bounds in drawing units, or `None` for an empty scene.
+    pub bounds: Option<(f64, f64, f64, f64)>,
+    pub stats: Stats,
 }
-
-struct Ctx<'a> {
-    doc: &'a CadDocument,
-    /// Resolved colour/pen-width inherited from the enclosing INSERT for
-    /// ByBlock children (already resolved to concrete values).
-    by_block_rgb: Option<[u8; 3]>,
-    by_block_lw: Option<f64>,
-    depth: u32,
-    out: Vec<Prim>,
-    stats: Stats,
-}
-
-const MAX_BLOCK_DEPTH: u32 = 32;
 
 /// Render model space (default) or a named layout's paper space.
-pub fn render_document(doc: &CadDocument, layout: Option<&str>) -> (Vec<Prim>, Stats) {
-    let mut ctx = Ctx {
-        doc,
-        by_block_rgb: None,
-        by_block_lw: None,
-        depth: 0,
-        out: Vec::new(),
-        stats: Stats::default(),
+pub fn render_document(
+    doc: &CadDocument,
+    layout: Option<&str>,
+    cli_font: Option<&Path>,
+) -> Rendered {
+    let space = match layout {
+        None => DisplaySpace::Model,
+        Some(name) => DisplaySpace::Layout(resolve_layout_name(doc, name)),
     };
-    match layout {
-        None => {
-            for e in doc.model_space_entities() {
-                emit(&mut ctx, e, &geom::IDENTITY);
-            }
-        }
-        Some(name) => {
-            // `--layout` accepts a layout name ("Layout1") resolved through the
-            // objects map, or a raw block-record name ("*Paper_Space").
-            let block = resolve_layout_block(doc, name).unwrap_or_else(|| name.to_string());
-            for e in doc.entities_in_block(&block) {
-                emit(&mut ctx, e, &geom::IDENTITY);
-            }
-        }
+    let mut font_dirs = font_dirs(cli_font);
+    // Fonts the styles name but the machine lacks: substitute a broad-
+    // coverage TTF so the text is still drawn (the built-in stroke font
+    // covers no Cyrillic/CJK). `.ttf` names substitute in memory; other
+    // names (SHX etc.) resolve only through a real `<name>.ttf` file in a
+    // font dir, so they are staged in a temp dir removed after compiling.
+    let subst_dir = std::env::temp_dir().join(format!("dwg2pdf-fonts-{}", std::process::id()));
+    let font_files = font_substitutes(doc, &font_dirs, cli_font, &subst_dir);
+    if subst_dir.is_dir() {
+        font_dirs.push(subst_dir.clone());
     }
-    (ctx.out, ctx.stats)
-}
-
-/// Layout display name → its block record name.
-fn resolve_layout_block(doc: &CadDocument, layout_name: &str) -> Option<String> {
-    for object in doc.objects.values() {
-        if let ObjectType::Layout(l) = object {
-            if l.name.eq_ignore_ascii_case(layout_name) {
-                return doc
-                    .block_records
-                    .iter()
-                    .find(|r| r.handle == l.block_record)
-                    .map(|r| r.name.clone());
-            }
-        }
-    }
-    None
-}
-
-// ── Style resolution ────────────────────────────────────────────────────────
-
-/// ACI/true-colour → RGB for white paper. ACI 7 (and authored white) print
-/// black, matching CAD plot behaviour.
-fn paper_rgb(rgb: (u8, u8, u8)) -> [u8; 3] {
-    if rgb == (255, 255, 255) {
-        [0, 0, 0]
-    } else {
-        [rgb.0, rgb.1, rgb.2]
-    }
-}
-
-fn color_rgb(
-    color: &AcadColor,
-    layer: Option<&Layer>,
-    by_block: Option<[u8; 3]>,
-    depth: u32,
-) -> Option<[u8; 3]> {
-    if depth > 4 {
-        return Some([0, 0, 0]);
-    }
-    match color {
-        AcadColor::Index(_) | AcadColor::Rgb { .. } => color.rgb().map(paper_rgb),
-        AcadColor::ByLayer => layer
-            .map(|l| color_rgb(&l.color, None, None, depth + 1))
-            .unwrap_or(Some([0, 0, 0])),
-        AcadColor::ByBlock => {
-            Some(by_block.unwrap_or([0, 0, 0]))
-        }
-        AcadColor::None => None,
-    }
-}
-
-/// Lineweight in mm (Value is 1/100 mm). ByLayer resolves through the layer
-/// once; Default/unresolvable fall back to 0.25 mm (LWDEFAULT).
-fn lineweight_mm(
-    lw: &LineWeight,
-    layer: Option<&Layer>,
-    by_block: Option<f64>,
-    depth: u32,
-) -> f64 {
-    const DEFAULT_MM: f64 = 0.25;
-    if depth > 4 {
-        return DEFAULT_MM;
-    }
-    match lw {
-        LineWeight::Value(v) => (*v as f64 / 100.0).max(0.05),
-        LineWeight::ByLayer => layer
-            .map(|l| lineweight_mm(&l.line_weight, None, None, depth + 1))
-            .unwrap_or(DEFAULT_MM),
-        LineWeight::ByBlock => by_block.unwrap_or(DEFAULT_MM),
-        LineWeight::Default => DEFAULT_MM,
-    }
-}
-
-struct Style {
-    rgb: [u8; 3],
-    width_mm: f64,
-}
-
-/// Resolved style, or `None` when the entity must not be drawn (invisible,
-/// layer off/frozen/non-plottable, explicit no-colour).
-fn style_of(ctx: &Ctx, common: &codec::entities::EntityCommon) -> Option<Style> {
-    if common.invisible {
-        return None;
-    }
-    let layer = ctx.doc.layers.get(&common.layer);
-    if let Some(l) = layer {
-        if l.flags.off || l.flags.frozen || !l.is_plottable {
-            return None;
-        }
-    }
-    let rgb = color_rgb(&common.color, layer, ctx.by_block_rgb, 0)?;
-    let width_mm = lineweight_mm(&common.line_weight, layer, ctx.by_block_lw, 0);
-    Some(Style { rgb, width_mm })
-}
-
-// ── Emission helpers ────────────────────────────────────────────────────────
-
-fn t3(m: &Mat2, v: &Vector3) -> [f64; 2] {
-    geom::apply(m, v.x, v.y)
-}
-
-fn push_stroke(ctx: &mut Ctx, pts: Vec<[f64; 2]>, closed: bool, style: &Style) {
-    if pts.len() >= 2 {
-        ctx.out.push(Prim::Stroke {
-            pts,
-            closed,
-            rgb: style.rgb,
-            width_mm: style.width_mm,
-        });
-    }
-}
-
-fn stroke_pts(ctx: &mut Ctx, pts: &[[f64; 2]], closed: bool, m: &Mat2, style: &Style) {
-    let mapped: Vec<[f64; 2]> = pts.iter().map(|&[x, y]| geom::apply(m, x, y)).collect();
-    push_stroke(ctx, mapped, closed, style);
-}
-
-/// Strip `%%`-style DXF control codes from TEXT values.
-fn strip_dxf_codes(s: &str) -> String {
-    s.replace("%%%", "%")
-        .replace("%%d", "°")
-        .replace("%%D", "°")
-        .replace("%%c", "Ø")
-        .replace("%%C", "Ø")
-        .replace("%%p", "±")
-        .replace("%%P", "±")
-        .replace("%%u", "")
-        .replace("%%U", "")
-        .replace("%%o", "")
-        .replace("%%O", "")
-}
-
-/// Emit one text line. `height` is cap height in drawing units, `rotation`
-/// the baseline angle. Alignment shifts the origin along the baseline using
-/// a 0.6·height average glyph advance — approximate but stable.
-fn push_text(
-    ctx: &mut Ctx,
-    origin: [f64; 2],
-    height: f64,
-    rotation: f64,
-    width_factor: f64,
-    halign: i32,
-    text: String,
-    m: &Mat2,
-    rgb: [u8; 3],
-) {
-    let text = text.trim().to_string();
-    if text.is_empty() || !(height > 0.0) || !height.is_finite() {
-        return;
-    }
-    // halign: 0 left, 1 centre, 2 right (approximation for TEXT/ATTRIB).
-    let w = height * 0.6 * text.chars().count() as f64 * width_factor;
-    let shift = match halign {
-        1 => -w / 2.0,
-        2 => -w,
-        _ => 0.0,
+    let options = CompileOptions {
+        font_dirs: font_dirs.clone(),
+        font_files,
+        resource_dirs: Vec::new(),
+        space,
+        // Print semantics: non-plottable layers and Defpoints stay out.
+        skip_non_plot_layers: true,
+        ..CompileOptions::default()
     };
-    let (s, c) = rotation.sin_cos();
-    let o = [origin[0] + c * shift, origin[1] + s * shift];
-    let origin = geom::apply(m, o[0], o[1]);
-    let height = height * geom::linear_scale(m);
-    let rotation = rotation + geom::linear_rotation(m);
-    ctx.out.push(Prim::Text {
-        origin,
-        height,
-        rotation,
-        text,
-        rgb,
-    });
+    let scene = render::compile(doc, &options);
+    // The staged substitutes are NOT removed here: glyph runs that resolved
+    // to them carry `FontSrc::Path` into the returned prims, and write_pdf
+    // embeds from those files after this function returns. They are a few
+    // small files in the system temp dir, left for the OS to clean up.
+    flatten(&scene, cli_font)
 }
 
-// ── Entity dispatch ─────────────────────────────────────────────────────────
-
-fn emit(ctx: &mut Ctx, e: &EntityType, m: &Mat2) {
-    let common = e.common();
-    let Some(style) = style_of(ctx, common) else {
-        ctx.stats.hidden += 1;
-        return;
-    };
-    match e {
-        EntityType::Line(l) => stroke_pts(ctx, &[[l.start.x, l.start.y], [l.end.x, l.end.y]], false, m, &style),
-        EntityType::Point(p) => {
-            // Small "+" marker (PDMODE default), ~1 drawing unit arms.
-            let [x, y] = t3(m, &p.location);
-            let arm = 1.0;
-            push_stroke(ctx, vec![[x - arm, y], [x + arm, y]], false, &style);
-            push_stroke(ctx, vec![[x, y - arm], [x, y + arm]], false, &style);
-        }
-        EntityType::Circle(c) => {
-            let pts = geom::arc_sample(c.center.x, c.center.y, c.radius, 0.0, std::f64::consts::TAU);
-            stroke_pts(ctx, &pts, true, m, &style);
-        }
-        EntityType::Arc(a) => {
-            let mut sweep = a.end_angle - a.start_angle;
-            while sweep <= 0.0 {
-                sweep += std::f64::consts::TAU;
-            }
-            let pts = geom::arc_sample(a.center.x, a.center.y, a.radius, a.start_angle, sweep);
-            stroke_pts(ctx, &pts, false, m, &style);
-        }
-        EntityType::Ellipse(el) => {
-            let pts = geom::ellipse_points(
-                el.center.x,
-                el.center.y,
-                [el.major_axis.x, el.major_axis.y],
-                el.minor_axis_ratio,
-                el.start_parameter,
-                el.end_parameter,
-            );
-            let full = (el.end_parameter - el.start_parameter).abs() >= std::f64::consts::TAU - 1e-9;
-            stroke_pts(ctx, &pts, full, m, &style);
-        }
-        EntityType::LwPolyline(pl) => {
-            let verts: Vec<(f64, f64, f64)> = pl
-                .vertices
+/// TrueType bytes for substitution: the `--font` file when given, else the
+/// first readable broad-coverage system font.
+fn substitute_bytes(cli_font: Option<&Path>) -> Option<Vec<u8>> {
+    cli_font
+        .and_then(|p| std::fs::read(p).ok())
+        .or_else(|| {
+            system_ttf_candidates()
                 .iter()
-                .map(|v| (v.location.x, v.location.y, v.bulge))
-                .collect();
-            let pts = geom::polyline_with_bulges(&verts, pl.is_closed);
-            stroke_pts(ctx, &pts, pl.is_closed, m, &style);
-        }
-        EntityType::Polyline2D(pl) => {
-            let verts: Vec<(f64, f64, f64)> = pl
-                .vertices
-                .iter()
-                .map(|v| (v.location.x, v.location.y, v.bulge))
-                .collect();
-            let pts = geom::polyline_with_bulges(&verts, pl.is_closed());
-            stroke_pts(ctx, &pts, pl.is_closed(), m, &style);
-        }
-        EntityType::Polyline(pl) => {
-            let pts: Vec<[f64; 2]> = pl.vertices.iter().map(|v| [v.location.x, v.location.y]).collect();
-            stroke_pts(ctx, &pts, pl.is_closed(), m, &style);
-        }
-        EntityType::Polyline3D(pl) => {
-            let pts: Vec<[f64; 2]> = pl.vertices.iter().map(|v| [v.position.x, v.position.y]).collect();
-            stroke_pts(ctx, &pts, pl.is_closed(), m, &style);
-        }
-        EntityType::Spline(s) => {
-            let cps: Vec<[f64; 3]> = s.control_points.iter().map(|c| [c.x, c.y, c.z]).collect();
-            let pts = if cps.len() >= 2 {
-                geom::spline_points(s.degree, &s.knots, &cps, &s.weights, s.flags.closed)
-            } else {
-                s.fit_points.iter().map(|c| [c.x, c.y]).collect()
-            };
-            stroke_pts(ctx, &pts, s.flags.closed, m, &style);
-        }
-        EntityType::Text(t) => {
-            let halign = match t.horizontal_alignment {
-                entities::TextHorizontalAlignment::Center | entities::TextHorizontalAlignment::Middle => 1,
-                entities::TextHorizontalAlignment::Right => 2,
-                _ => 0,
-            };
-            let origin = match (&t.alignment_point, halign) {
-                (Some(ap), 1 | 2) => [ap.x, ap.y],
-                _ => [t.insertion_point.x, t.insertion_point.y],
-            };
-            push_text(
-                ctx,
-                origin,
-                t.height,
-                t.rotation,
-                t.width_factor.max(0.01),
-                halign,
-                strip_dxf_codes(&t.value),
-                m,
-                style.rgb,
-            );
-        }
-        EntityType::MText(t) => {
-            let plain =
-                entities::mtext_format::parse_mtext(&t.value, true).to_plain_text();
-            let leading = t.height * 1.667 * t.line_spacing_factor.max(0.2);
-            for (i, line) in plain.lines().enumerate() {
-                push_text(
-                    ctx,
-                    [t.insertion_point.x, t.insertion_point.y - i as f64 * leading],
-                    t.height,
-                    t.rotation,
-                    1.0,
-                    0,
-                    line.to_string(),
-                    m,
-                    style.rgb,
-                );
-            }
-        }
-        EntityType::AttributeEntity(a) => {
-            push_text(
-                ctx,
-                [a.insertion_point.x, a.insertion_point.y],
-                a.height,
-                a.rotation,
-                a.width_factor.max(0.01),
-                0,
-                strip_dxf_codes(&a.value),
-                m,
-                style.rgb,
-            );
-        }
-        EntityType::Insert(ins) => emit_insert(ctx, ins, m, &style),
-        EntityType::Dimension(d) => {
-            // Dimension graphics live in the anonymous `*D` block.
-            let name = d.base().block_name.trim().to_string();
-            if !name.is_empty() {
-                emit_block(ctx, &name, m);
-            } else {
-                ctx.stats.skip("Dimension(no block)");
-            }
-        }
-        EntityType::Table(t) => {
-            let name = t.block_name.trim().to_string();
-            if !name.is_empty() {
-                emit_block(ctx, &name, m);
-            } else {
-                ctx.stats.skip("Table(no block)");
-            }
-        }
-        EntityType::Leader(l) => {
-            let pts: Vec<[f64; 2]> = l.vertices.iter().map(|v| [v.x, v.y]).collect();
-            stroke_pts(ctx, &pts, false, m, &style);
-        }
-        EntityType::MLine(ml) => {
-            let pts: Vec<[f64; 2]> = ml.vertices.iter().map(|v| [v.position.x, v.position.y]).collect();
-            stroke_pts(ctx, &pts, false, m, &style);
-        }
-        EntityType::Solid(s) => {
-            // AutoCAD SOLID corner order: 1-2-4-3 (swapped third/fourth).
-            let ring = vec![
-                t3(m, &s.first_corner),
-                t3(m, &s.second_corner),
-                t3(m, &s.fourth_corner),
-                t3(m, &s.third_corner),
-            ];
-            ctx.out.push(Prim::Fill { rings: vec![ring], rgb: style.rgb });
-        }
-        EntityType::Face3D(f) => {
-            let ring = vec![
-                t3(m, &f.first_corner),
-                t3(m, &f.second_corner),
-                t3(m, &f.third_corner),
-                t3(m, &f.fourth_corner),
-            ];
-            ctx.out.push(Prim::Fill { rings: vec![ring], rgb: style.rgb });
-        }
-        EntityType::Hatch(h) => emit_hatch(ctx, h, m, &style),
-        EntityType::Wipeout(w) => emit_wipeout(ctx, w, m),
-        EntityType::PolyfaceMesh(mesh) => {
-            for face in &mesh.faces {
-                let ring: Vec<[f64; 2]> = face
-                    .vertex_indices()
-                    .iter()
-                    .filter_map(|&i| mesh.vertices.get(i.unsigned_abs() as usize - 1))
-                    .map(|v| t3(m, &v.location))
-                    .collect();
-                push_stroke(ctx, ring, true, &style);
-            }
-        }
-        other => ctx.stats.skip(entity_name(other)),
-    }
+                .find_map(|p| std::fs::read(p).ok())
+        })
 }
 
-fn entity_name(e: &EntityType) -> &'static str {
-    match e {
-        EntityType::Ray(_) => "Ray",
-        EntityType::XLine(_) => "XLine",
-        EntityType::Viewport(_) => "Viewport",
-        EntityType::AttributeDefinition(_) => "AttributeDefinition",
-        EntityType::MultiLeader(_) => "MultiLeader",
-        EntityType::Mesh(_) => "Mesh",
-        EntityType::PolygonMesh(_) => "PolygonMesh",
-        EntityType::RasterImage(_) => "RasterImage",
-        EntityType::Solid3D(_) => "Solid3D",
-        EntityType::Region(_) => "Region",
-        EntityType::Body(_) => "Body",
-        EntityType::Surface(_) => "Surface",
-        EntityType::Tolerance(_) => "Tolerance",
-        EntityType::Helix(_) => "Helix",
-        EntityType::Shape(_) => "Shape",
-        EntityType::Underlay(_) => "Underlay",
-        EntityType::Ole2Frame(_) => "Ole2Frame",
-        _ => "Other",
-    }
-}
-
-// ── Blocks ──────────────────────────────────────────────────────────────────
-
-fn emit_block(ctx: &mut Ctx, block_name: &str, m: &Mat2) {
-    if ctx.depth >= MAX_BLOCK_DEPTH {
-        return;
-    }
-    let entities: Vec<EntityType> = ctx
-        .doc
-        .entities_in_block(block_name)
-        .cloned()
-        .collect();
-    ctx.depth += 1;
-    for e in &entities {
-        emit(ctx, e, m);
-    }
-    ctx.depth -= 1;
-}
-
-fn emit_insert(ctx: &mut Ctx, ins: &entities::Insert, m: &Mat2, style: &Style) {
-    let base = ctx
-        .doc
-        .block_records
-        .get(&ins.block_name)
-        .map(|r| r.base_point)
-        .unwrap_or_default();
-    let (sx, sy) = (ins.x_scale(), ins.y_scale());
-    if sx.abs() < 1e-9 || sy.abs() < 1e-9 {
-        return;
-    }
-    // world = xf ∘ T(ip) ∘ R(rot) ∘ T(col·cs, row·rs) ∘ S(sx,sy) ∘ T(-base)
-    let header = geom::mat_mul(
-        geom::translation(ins.insert_point.x, ins.insert_point.y),
-        geom::rotation(ins.rotation),
-    );
-    let tail = geom::mat_mul(
-        geom::scale(sx, sy),
-        geom::translation(-base.x, -base.y),
-    );
-    // ByBlock children inherit the INSERT's own resolved style.
-    let child_rgb = ctx.by_block_rgb.or(Some(style.rgb));
-    let child_lw = ctx.by_block_lw.or(Some(style.width_mm));
-    let saved_rgb = ctx.by_block_rgb;
-    let saved_lw = ctx.by_block_lw;
-    ctx.by_block_rgb = child_rgb;
-    ctx.by_block_lw = child_lw;
-
-    let rows = ins.row_count.max(1) as usize;
-    let cols = ins.column_count.max(1) as usize;
-    for row in 0..rows {
-        for col in 0..cols {
-            let grid = geom::translation(
-                col as f64 * ins.column_spacing,
-                row as f64 * ins.row_spacing,
-            );
-            let cell = geom::mat_mul(*m, geom::mat_mul(header, geom::mat_mul(grid, tail)));
-            emit_block(ctx, &ins.block_name, &cell);
-        }
-    }
-    ctx.by_block_rgb = saved_rgb;
-    ctx.by_block_lw = saved_lw;
-
-    // Attached attributes carry world/insert-space positions.
-    for attr in &ins.attributes {
-        if attr.value.is_empty() {
+/// In-memory `(name, bytes)` pairs for `CompileOptions::font_files`. Names
+/// ending in .ttf/.ttc/.otf go straight to the list; other names stage a
+/// `<basename>.ttf` copy inside `subst_dir` (created on first use).
+fn font_substitutes(
+    doc: &CadDocument,
+    font_dirs: &[PathBuf],
+    cli_font: Option<&Path>,
+    subst_dir: &PathBuf,
+) -> Vec<(String, Vec<u8>)> {
+    let Some(bytes) = substitute_bytes(cli_font) else {
+        return Vec::new();
+    };
+    let mut out: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut staged = false;
+    for style in doc.text_styles.iter() {
+        if style.is_shape_file {
+            // Shape files carry numbered symbols, not text — a substitute
+            // font would draw them wrong.
             continue;
         }
-        push_text(
-            ctx,
-            [attr.insertion_point.x, attr.insertion_point.y],
-            attr.height,
-            attr.rotation,
-            attr.width_factor.max(0.01),
-            0,
-            strip_dxf_codes(&attr.value),
-            m,
-            style.rgb,
-        );
+        for name in [
+            &style.font_file,
+            &style.true_type_font,
+            &style.big_font_file,
+        ] {
+            if name.is_empty() || font_on_disk(font_dirs, name) {
+                continue;
+            }
+            if out.iter().any(|(n, _)| n.eq_ignore_ascii_case(name)) {
+                continue;
+            }
+            let lower = name.to_ascii_lowercase();
+            if lower.ends_with(".ttf") || lower.ends_with(".ttc") || lower.ends_with(".otf") {
+                out.push((name.clone(), bytes.clone()));
+            } else {
+                let Some(base) = std::path::Path::new(name)
+                    .file_name()
+                    .map(|f| f.to_string_lossy().into_owned())
+                else {
+                    continue;
+                };
+                if !staged && std::fs::create_dir_all(&subst_dir).is_err() {
+                    return out;
+                }
+                staged = true;
+                let _ = std::fs::write(subst_dir.join(format!("{base}.ttf")), &bytes);
+            }
+        }
     }
+    out
 }
 
-// ── Hatches and wipeouts ────────────────────────────────────────────────────
-
-fn edge_points(edge: &BoundaryEdge) -> Vec<[f64; 2]> {
-    match edge {
-        BoundaryEdge::Line(l) => vec![[l.start.x, l.start.y], [l.end.x, l.end.y]],
-        BoundaryEdge::CircularArc(a) => {
-            let mut sweep = a.end_angle - a.start_angle;
-            if a.counter_clockwise {
-                while sweep <= 0.0 {
-                    sweep += std::f64::consts::TAU;
-                }
-            } else {
-                while sweep >= 0.0 {
-                    sweep -= std::f64::consts::TAU;
-                }
-            }
-            geom::arc_sample(a.center.x, a.center.y, a.radius, a.start_angle, sweep)
-        }
-        BoundaryEdge::EllipticArc(e) => {
-            let mut sweep = e.end_angle - e.start_angle;
-            if e.counter_clockwise {
-                while sweep <= 0.0 {
-                    sweep += std::f64::consts::TAU;
-                }
-            } else {
-                while sweep >= 0.0 {
-                    sweep -= std::f64::consts::TAU;
+/// Mirror of the compiler's `find_font_file`: the name or its basename,
+/// each tried bare and with a font extension appended.
+fn font_on_disk(dirs: &[PathBuf], name: &str) -> bool {
+    if std::path::Path::new(name).is_file() {
+        return true;
+    }
+    let basename = std::path::Path::new(name)
+        .file_name()
+        .and_then(|f| f.to_str())
+        .filter(|f| *f != name);
+    for dir in dirs {
+        for candidate in [Some(name), basename].into_iter().flatten() {
+            for ext in ["shp", "shx", "ttf", ""] {
+                let path = if ext.is_empty() {
+                    dir.join(candidate)
+                } else {
+                    dir.join(format!("{candidate}.{ext}"))
+                };
+                if path.is_file() {
+                    return true;
                 }
             }
-            let n = 48;
-            let minor = [
-                -e.major_axis_endpoint.y * e.minor_axis_ratio,
-                e.major_axis_endpoint.x * e.minor_axis_ratio,
-            ];
-            (0..=n)
-                .map(|i| {
-                    let t = e.start_angle + sweep * i as f64 / n as f64;
-                    let (s, c) = t.sin_cos();
-                    [
-                        e.center.x + e.major_axis_endpoint.x * c + minor[0] * s,
-                        e.center.y + e.major_axis_endpoint.y * c + minor[1] * s,
-                    ]
-                })
-                .collect()
-        }
-        BoundaryEdge::Spline(s) => {
-            let cps: Vec<[f64; 3]> = s.control_points.iter().map(|c| [c.x, c.y, c.z]).collect();
-            let weights: Vec<f64> = Vec::new();
-            geom::spline_points(s.degree, &s.knots, &cps, &weights, false)
-        }
-        BoundaryEdge::Polyline(p) => {
-            // Vertices store (x, y, bulge) in Vector3.
-            let verts: Vec<(f64, f64, f64)> =
-                p.vertices.iter().map(|v| (v.x, v.y, v.z)).collect();
-            geom::polyline_with_bulges(&verts, p.is_closed)
         }
     }
+    false
 }
 
-fn emit_hatch(ctx: &mut Ctx, h: &entities::Hatch, m: &Mat2, style: &Style) {
-    let mut rings: Vec<Vec<[f64; 2]>> = Vec::new();
-    for path in &h.paths {
-        let mut loop_pts: Vec<[f64; 2]> = Vec::new();
-        for edge in &path.edges {
-            let mut pts = edge_points(edge);
-            if loop_pts.is_empty() {
-                loop_pts.append(&mut pts);
-            } else {
-                // Skip the duplicated first point of each continuation edge.
-                loop_pts.extend(pts.into_iter().skip(1));
+/// Accepts a layout display name ("Layout1") or a raw block-record name
+/// ("*Paper_Space"); returns the display name `DisplaySpace::Layout` wants.
+fn resolve_layout_name(doc: &CadDocument, name: &str) -> String {
+    for object in doc.objects.values() {
+        if let ObjectType::Layout(l) = object {
+            let display = l.name.eq_ignore_ascii_case(name);
+            let raw = doc
+                .block_records
+                .iter()
+                .find(|r| r.handle == l.block_record)
+                .map(|r| r.name.eq_ignore_ascii_case(name))
+                .unwrap_or(false);
+            if display || raw {
+                return l.name.clone();
             }
         }
-        if loop_pts.len() >= 3 {
-            rings.push(loop_pts);
-        }
     }
-    if rings.is_empty() {
-        return;
+    name.to_string()
+}
+
+/// Directories the compiler searches for SHX/TTF files named by text styles.
+fn font_dirs(cli_font: Option<&Path>) -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    if let Some(dir) = cli_font.and_then(|p| p.parent()) {
+        dirs.push(dir.to_path_buf());
     }
-    let rings: Vec<Vec<[f64; 2]>> = rings
-        .into_iter()
-        .map(|ring| ring.iter().map(|&[x, y]| geom::apply(m, x, y)).collect())
-        .collect();
-    if h.is_solid {
-        ctx.out.push(Prim::Fill { rings, rgb: style.rgb });
+    #[cfg(windows)]
+    {
+        let win = std::env::var_os("WINDIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
+        dirs.push(win.join("Fonts"));
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    for d in [
+        "/usr/share/fonts",
+        "/usr/local/share/fonts",
+        "~/.fonts",
+        "~/.local/share/fonts",
+    ] {
+        dirs.push(PathBuf::from(d));
+    }
+    #[cfg(target_os = "macos")]
+    for d in ["/Library/Fonts", "/System/Library/Fonts"] {
+        dirs.push(PathBuf::from(d));
+    }
+    dirs
+}
+
+// ── Scene flattening ────────────────────────────────────────────────────────
+
+/// ACI 7 and authored-white print black on white paper.
+fn paper_rgb(rgb: [u8; 3], aci7: bool) -> [u8; 3] {
+    if aci7 || rgb == [255, 255, 255] {
+        [0, 0, 0]
     } else {
-        // Pattern fills: outline the boundary (no .pat pattern generation).
-        for ring in rings {
-            push_stroke(ctx, ring, true, style);
-        }
+        rgb
     }
 }
 
-fn emit_wipeout(ctx: &mut Ctx, w: &entities::Wipeout, m: &Mat2) {
-    if w.clip_boundary_vertices.len() < 3 {
-        ctx.stats.skip("Wipeout(no boundary)");
-        return;
+fn xy(v: Vector3) -> [f64; 2] {
+    [v.x, v.y]
+}
+
+fn flatten(scene: &Scene, cli_font: Option<&Path>) -> Rendered {
+    // Tag every primitive with its emission order, then stable-sort:
+    // a wipeout's background fill lands on top of what it masks.
+    let mut ordered: Vec<(u32, Prim)> = Vec::new();
+
+    for s in &scene.strokes {
+        let rgb = paper_rgb(s.style.rgb, s.style.aci7);
+        if s.dot {
+            // Linetype dot: a small "+" at the point, ~0.3 mm across.
+            let [x, y] = s.points.first().map(|p| xy(*p)).unwrap_or([0.0, 0.0]);
+            let arm = 0.15;
+            ordered.push((
+                s.order,
+                Prim::Stroke {
+                    pts: vec![[x - arm, y], [x + arm, y]],
+                    closed: false,
+                    rgb,
+                    width_mm: 0.0,
+                    opacity: s.style.opacity,
+                },
+            ));
+            ordered.push((
+                s.order,
+                Prim::Stroke {
+                    pts: vec![[x, y - arm], [x, y + arm]],
+                    closed: false,
+                    rgb,
+                    width_mm: 0.0,
+                    opacity: s.style.opacity,
+                },
+            ));
+            continue;
+        }
+        let pts: Vec<[f64; 2]> = s.points.iter().map(|p| xy(*p)).collect();
+        if pts.len() < 2 {
+            continue;
+        }
+        ordered.push((
+            s.order,
+            Prim::Stroke {
+                pts,
+                closed: s.closed,
+                rgb,
+                width_mm: s.style.lineweight_mm,
+                opacity: s.style.opacity,
+            },
+        ));
     }
-    // Boundary verts are in the wipeout's image space; u/v vectors map it.
-    let ring: Vec<[f64; 2]> = w
-        .clip_boundary_vertices
+
+    for f in &scene.fills {
+        let base = if f.background {
+            [255, 255, 255]
+        } else {
+            paper_rgb(f.style.rgb, f.style.aci7)
+        };
+        let tris: Vec<[Vector3; 3]> = f
+            .triangles
+            .chunks_exact(3)
+            .map(|c| [c[0], c[1], c[2]])
+            .collect();
+        if f.vertex_rgb.len() == f.triangles.len() && !tris.is_empty() {
+            // Gradient / per-vertex colours: one fill per triangle with the
+            // triangle's averaged colour.
+            for (i, tri) in tris.iter().enumerate() {
+                let rgb = if f.background {
+                    base
+                } else {
+                    let avg = |c: usize| {
+                        ((f.vertex_rgb[i * 3][c] as u32
+                            + f.vertex_rgb[i * 3 + 1][c] as u32
+                            + f.vertex_rgb[i * 3 + 2][c] as u32)
+                            / 3) as u8
+                    };
+                    paper_rgb([avg(0), avg(1), avg(2)], false)
+                };
+                ordered.push((
+                    f.order,
+                    Prim::Fill {
+                        rings: vec![tri.iter().map(|p| xy(*p)).collect()],
+                        rgb,
+                        opacity: f.style.opacity,
+                    },
+                ));
+            }
+        } else if !tris.is_empty() {
+            ordered.push((
+                f.order,
+                Prim::Fill {
+                    rings: tris.iter().map(|t| t.iter().map(|p| xy(*p)).collect()).collect(),
+                    rgb: base,
+                    opacity: f.style.opacity,
+                },
+            ));
+        }
+    }
+
+    for g in &scene.glyphs {
+        match resolve_font(g, scene, cli_font) {
+            Some(font) => ordered.push((g.order, Prim::Text { run: g.clone(), font })),
+            // No usable TTF anywhere — draw the run with the built-in
+            // stroke font rather than dropping the text.
+            None => {
+                for s in render::glyph_run_strokes(g) {
+                    let pts: Vec<[f64; 2]> = s.points.iter().map(|p| xy(*p)).collect();
+                    if pts.len() < 2 {
+                        continue;
+                    }
+                    ordered.push((
+                        g.order,
+                        Prim::Stroke {
+                            pts,
+                            closed: s.closed,
+                            rgb: paper_rgb(s.style.rgb, s.style.aci7),
+                            width_mm: 0.0,
+                            opacity: s.style.opacity,
+                        },
+                    ));
+                }
+            }
+        }
+    }
+
+    for p in &scene.pictures {
+        let tris: Vec<[f64; 2]> = p.triangles.iter().map(|v| xy(*v)).collect();
+        if tris.len() < 3 || tris.len() != p.uvs.len() {
+            continue;
+        }
+        ordered.push((
+            p.order,
+            Prim::Image {
+                tris,
+                uvs: p.uvs.clone(),
+                rgba: p.rgba.clone(),
+                width: p.width,
+                height: p.height,
+            },
+        ));
+    }
+
+    ordered.sort_by_key(|(order, _)| *order);
+    let prims: Vec<Prim> = ordered.into_iter().map(|(_, p)| p).collect();
+
+    let bounds = scene
+        .bounds_min_max()
+        .map(|(min, max)| (min.x, min.y, max.x, max.y));
+
+    let mut stats = Stats::default();
+    for e in &scene.skipped {
+        *stats.skipped.entry(e.kind.clone()).or_default() += 1;
+        *stats.reasons.entry(e.reason.clone()).or_default() += 1;
+    }
+    for e in &scene.fallbacks {
+        *stats.fallbacks.entry(e.kind.clone()).or_default() += 1;
+    }
+    stats.missing_fonts = scene.missing_fonts.clone();
+
+    Rendered { prims, bounds, stats }
+}
+
+/// Pick TrueType bytes for a glyph run: the file the compiler resolved,
+/// then in-memory fonts, then the `--font` override, then a system font
+/// covering the run's text. The first candidate that parses and covers at
+/// least one of the run's characters wins; `None` sends the run to the
+/// built-in stroke font.
+fn resolve_font(g: &GlyphRun, scene: &Scene, cli_font: Option<&Path>) -> Option<FontSrc> {
+    let mut candidates: Vec<FontSrc> = Vec::new();
+    if !g.font_path.as_os_str().is_empty() && g.font_path.is_file() {
+        candidates.push(FontSrc::Path(g.font_path.clone()));
+    }
+    if let Some((_, bytes)) = scene
+        .fonts
         .iter()
-        .map(|b| {
-            let x = w.insertion_point.x + w.u_vector.x * b.x + w.v_vector.x * b.y;
-            let y = w.insertion_point.y + w.u_vector.y * b.x + w.v_vector.y * b.y;
-            geom::apply(m, x, y)
-        })
-        .collect();
-    ctx.out.push(Prim::Fill {
-        rings: vec![ring],
-        rgb: [255, 255, 255],
-    });
+        .find(|(name, _)| name.eq_ignore_ascii_case(&g.font))
+    {
+        candidates.push(FontSrc::Bytes(bytes.to_vec()));
+    }
+    if let Some(p) = cli_font {
+        candidates.push(FontSrc::Path(p.to_path_buf()));
+    }
+    for p in system_ttf_candidates() {
+        candidates.push(FontSrc::Path(p));
+    }
+    candidates.into_iter().find(|src| usable(src, &g.text))
+}
+
+/// System TrueType fonts likely to cover a broad Unicode range.
+fn system_ttf_candidates() -> Vec<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    #[cfg(windows)]
+    {
+        let win = std::env::var_os("WINDIR")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
+        for f in ["arial.ttf", "segoeui.ttf", "calibri.ttf", "times.ttf", "tahoma.ttf"] {
+            candidates.push(win.join("Fonts").join(f));
+        }
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    for f in [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        "/usr/share/fonts/liberation-sans/LiberationSans-Regular.ttf",
+        "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
+    ] {
+        candidates.push(PathBuf::from(f));
+    }
+    #[cfg(target_os = "macos")]
+    for f in [
+        "/Library/Fonts/Arial.ttf",
+        "/System/Library/Fonts/Supplemental/Arial.ttf",
+        "/System/Library/Fonts/Helvetica.ttc",
+    ] {
+        candidates.push(PathBuf::from(f));
+    }
+    candidates
+}
+
+/// The font parses as TrueType and maps at least one used character.
+fn usable(src: &FontSrc, text: &str) -> bool {
+    let bytes = match src {
+        FontSrc::Path(p) => match std::fs::read(p) {
+            Ok(b) => b,
+            Err(_) => return false,
+        },
+        FontSrc::Bytes(b) => b.clone(),
+    };
+    let Ok(face) = ttf_parser::Face::parse(&bytes, 0) else {
+        return false;
+    };
+    if face.tables().glyf.is_none() {
+        return false; // CFF-only: the embedder needs TrueType outlines
+    }
+    text.chars().any(|c| face.glyph_index(c).is_some())
 }
