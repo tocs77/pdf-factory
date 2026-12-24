@@ -13,10 +13,12 @@ import (
 
 const convertTimeout = 5 * time.Minute
 
-// IsCADFile reports whether name has a DWG or DXF extension (case-insensitive).
+// IsCADFile reports whether name has a DWG, DXF or DWT extension
+// (case-insensitive). DWT is an AutoCAD template — same DWG binary
+// format, dwg2pdf parses it identically.
 func IsCADFile(name string) bool {
 	ext := strings.ToLower(filepath.Ext(name))
-	return ext == ".dwg" || ext == ".dxf"
+	return ext == ".dwg" || ext == ".dxf" || ext == ".dwt"
 }
 
 // BinaryPath resolves the dwg2pdf executable: DWG2PDF_PATH env var first
